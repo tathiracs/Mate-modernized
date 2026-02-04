@@ -1,0 +1,2 @@
+export { FeedView } from './FeedView';
+

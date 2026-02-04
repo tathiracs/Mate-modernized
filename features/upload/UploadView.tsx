@@ -1,0 +1,122 @@
+import { Sparkles, Upload } from 'lucide-react';
+import { useState } from 'react';
+import { Button } from '../../components/Button';
+import { Language, TRANSLATIONS } from '../../constants/translations';
+import { analyzeFileMetadata } from '../../services/geminiService';
+import { Group } from '../../types';
+
+interface UploadViewProps {
+    onBack: () => void;
+    onUpload: (groupId: string) => void;
+    groups: Group[];
+    preSelectedGroupId?: string;
+    lang: Language;
+}
+
+export const UploadView = ({ onBack, onUpload, groups, preSelectedGroupId, lang }: UploadViewProps) => {
+    const [target, setTarget] = useState(preSelectedGroupId || 'public');
+    const [formData, setFormData] = useState({ title: '', subject: '', description: '', tags: '' });
+    const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const t = TRANSLATIONS[lang];
+
+    const handleFileSimulate = async () => {
+        setIsAnalyzing(true);
+        // Simulate file name
+        const mockFilename = "Advanced_Calculus_Week_5_Notes.pdf";
+        const result = await analyzeFileMetadata(mockFilename);
+        setFormData({
+            title: result.title,
+            subject: result.subject,
+            description: result.description,
+            tags: result.tags.join(', ')
+        });
+        setIsAnalyzing(false);
+    };
+
+    return (
+        <div className="p-6 md:p-10 max-w-3xl mx-auto animate-fade-in">
+            <button onClick={onBack} className="flex items-center text-gray-500 hover:text-gray-900 dark:hover:text-white mb-6">
+                <span className="mr-2">←</span> {t.common.cancel}
+            </button>
+
+            <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-8">{t.nav.upload}</h2>
+
+            <div className="bg-white dark:bg-[#111] p-8 rounded-3xl border border-gray-200 dark:border-white/5 shadow-xl">
+                <div
+                    onClick={handleFileSimulate}
+                    className="border-2 border-dashed border-gray-200 dark:border-white/10 rounded-2xl p-12 text-center mb-8 hover:border-[#0052FF] hover:bg-[#0052FF]/5 transition-all cursor-pointer relative overflow-hidden group"
+                >
+                    {isAnalyzing && (
+                        <div className="absolute inset-0 bg-white/80 dark:bg-black/80 flex items-center justify-center z-10 backdrop-blur-sm">
+                            <div className="flex flex-col items-center animate-pulse">
+                                <Sparkles className="text-[#0052FF] mb-2" />
+                                <span className="font-bold text-[#0052FF]">AI Analyzing File...</span>
+                            </div>
+                        </div>
+                    )}
+                    <div className="w-16 h-16 rounded-full bg-[#0052FF]/10 text-[#0052FF] flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
+                        <Upload size={32} />
+                    </div>
+                    <h3 className="font-bold text-lg mb-2 dark:text-white">Click to Upload (Simulate)</h3>
+                    <p className="text-gray-500 text-sm">PDF, DOCX, TXT (Max 10MB)</p>
+                    <div className="mt-4 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gradient-to-r from-[#0052FF]/10 to-[#00FF85]/10 text-xs font-bold text-[#0052FF]">
+                        <Sparkles size={12} /> Auto-Fill Enabled
+                    </div>
+                </div>
+
+                <div className="space-y-6">
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Title</label>
+                        <input
+                            type="text"
+                            value={formData.title}
+                            onChange={e => setFormData({ ...formData, title: e.target.value })}
+                            className="w-full bg-gray-50 dark:bg-[#050505] border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3 outline-none focus:border-[#0052FF] dark:text-white"
+                            placeholder="e.g., Calculus 101 Notes"
+                        />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Subject</label>
+                            <input
+                                type="text"
+                                value={formData.subject}
+                                onChange={e => setFormData({ ...formData, subject: e.target.value })}
+                                className="w-full bg-gray-50 dark:bg-[#050505] border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3 outline-none focus:border-[#0052FF] dark:text-white"
+                                placeholder="Mathematics"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Share To</label>
+                            <select
+                                value={target}
+                                onChange={(e) => setTarget(e.target.value)}
+                                className="w-full bg-gray-50 dark:bg-[#050505] border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3 outline-none focus:border-[#0052FF] dark:text-white"
+                            >
+                                <option value="public">{t.feed.global}</option>
+                                {groups.map((g) => (
+                                    <option key={g.id} value={g.id}>{g.name}</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Description</label>
+                        <textarea
+                            value={formData.description}
+                            onChange={e => setFormData({ ...formData, description: e.target.value })}
+                            className="w-full bg-gray-50 dark:bg-[#050505] border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3 outline-none focus:border-[#0052FF] h-32 resize-none dark:text-white"
+                            placeholder="What's this material about?"
+                        ></textarea>
+                    </div>
+
+                    <Button className="w-full py-4" size="lg" onClick={() => onUpload(target)}>
+                        Upload & Earn 150 Karma
+                    </Button>
+                </div>
+            </div>
+        </div>
+    );
+};
