@@ -1,6 +1,7 @@
 export const TRANSLATIONS = {
   en: {
     nav: {
+      feed: "Feed",
       materials: "Study Materials",
       groups: "Study Groups",
       qa: "Q&A Board",
@@ -73,6 +74,7 @@ export const TRANSLATIONS = {
   },
   si: {
     nav: {
+      feed: "පුවරුව",
       materials: "පාඩම් සටහන්",
       groups: "කණ්ඩායම්",
       qa: "ප්‍රශ්න සහ පිළිතුරු",

@@ -1,5 +1,7 @@
 import { Lock, Plus, Users } from 'lucide-react';
+import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { CreateGroupModal } from '../../components/CreateGroupModal';
 import { GroupChat } from '../../components/GroupChat';
 import { Language, TRANSLATIONS } from '../../constants/translations';
 import { Group, User } from '../../types';
@@ -8,10 +10,17 @@ interface GroupsViewProps {
     groups: Group[];
     currentUser: User;
     lang: Language;
+    onCreateGroup: (groupData: { name: string; description: string; isPrivate: boolean; themeColor: string }) => void;
 }
 
-export const GroupsView = ({ groups, currentUser, lang }: GroupsViewProps) => {
+export const GroupsView = ({ groups, currentUser, lang, onCreateGroup }: GroupsViewProps) => {
     const t = TRANSLATIONS[lang];
+    const [showCreateModal, setShowCreateModal] = useState(false);
+
+    const handleCreateGroup = (groupData: { name: string; description: string; isPrivate: boolean; themeColor: string }) => {
+        onCreateGroup(groupData);
+        setShowCreateModal(false);
+    };
 
     return (
         <div className="p-6 md:p-10 max-w-7xl mx-auto animate-fade-in">
@@ -20,7 +29,7 @@ export const GroupsView = ({ groups, currentUser, lang }: GroupsViewProps) => {
                     <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">{t.groups.title}</h2>
                     <p className="text-gray-500 dark:text-gray-400">{t.groups.subtitle}</p>
                 </div>
-                <Button>
+                <Button onClick={() => setShowCreateModal(true)}>
                     <Plus size={18} className="mr-2" /> {t.groups.create}
                 </Button>
             </div>
@@ -56,6 +65,14 @@ export const GroupsView = ({ groups, currentUser, lang }: GroupsViewProps) => {
                 <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Active Discussions</h3>
                 <GroupChat groupName={groups[0].name} currentUser={currentUser} />
             </div>
+
+            {/* Create Group Modal */}
+            {showCreateModal && (
+                <CreateGroupModal
+                    onClose={() => setShowCreateModal(false)}
+                    onCreateGroup={handleCreateGroup}
+                />
+            )}
         </div>
     );
 };

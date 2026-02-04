@@ -1,5 +1,6 @@
 import { ExternalLink, Globe, Grid, School, Search, Sparkles, X } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
+import { AdvancedFilter } from '../../components/AdvancedFilter';
 import { Button } from '../../components/Button';
 import { MaterialCard } from '../../components/MaterialCard';
 import { Language, TRANSLATIONS } from '../../constants/translations';
@@ -26,7 +27,35 @@ export const FeedView = ({ materials, savedMaterialIds, hasUpvoted, onMaterialCl
     const [searchQuery, setSearchQuery] = useState('');
     const [aiAnswer, setAiAnswer] = useState<{ text: string, sources: any[] } | null>(null);
     const [isSearchingAI, setIsSearchingAI] = useState(false);
+    const [activeFilters, setActiveFilters] = useState({
+        subjects: [] as string[],
+        tags: [] as string[],
+        universities: [] as string[],
+        fileTypes: [] as string[]
+    });
     const t = TRANSLATIONS[lang];
+
+    // Extract unique filter options from materials
+    const filterOptions = useMemo(() => {
+        const subjects = new Set<string>();
+        const tags = new Set<string>();
+        const universities = new Set<string>();
+        const fileTypes = new Set<string>();
+
+        materials.forEach(m => {
+            subjects.add(m.subject);
+            m.tags.forEach(tag => tags.add(tag));
+            universities.add(m.author.university);
+            fileTypes.add(m.fileType);
+        });
+
+        return {
+            subjects: Array.from(subjects).sort(),
+            tags: Array.from(tags).sort(),
+            universities: Array.from(universities).sort(),
+            fileTypes: Array.from(fileTypes).sort()
+        };
+    }, [materials]);
 
     const handleSearch = async (e: React.KeyboardEvent) => {
         if (e.key === 'Enter' && searchQuery.trim()) {
@@ -42,17 +71,48 @@ export const FeedView = ({ materials, savedMaterialIds, hasUpvoted, onMaterialCl
         setAiAnswer(null);
     }
 
-    // Filter based on feed type and local search (basic title filter)
+    const clearFilters = () => {
+        setActiveFilters({
+            subjects: [],
+            tags: [],
+            universities: [],
+            fileTypes: []
+        });
+    };
+
+    // Filter based on feed type, search, and advanced filters
     const displayedMaterials = useMemo(() => {
         let filtered = materials;
+
+        // Feed type filter
         if (feedType === 'university') {
             filtered = filtered.filter((m: Material) => m.author.university === userUniversity);
         }
+
+        // Search filter
         if (searchQuery && !aiAnswer) {
-            filtered = filtered.filter((m: Material) => m.title.toLowerCase().includes(searchQuery.toLowerCase()));
+            filtered = filtered.filter((m: Material) =>
+                m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                m.description.toLowerCase().includes(searchQuery.toLowerCase())
+            );
         }
+
+        // Advanced filters
+        if (activeFilters.subjects.length > 0) {
+            filtered = filtered.filter(m => activeFilters.subjects.includes(m.subject));
+        }
+        if (activeFilters.tags.length > 0) {
+            filtered = filtered.filter(m => m.tags.some(tag => activeFilters.tags.includes(tag)));
+        }
+        if (activeFilters.universities.length > 0) {
+            filtered = filtered.filter(m => activeFilters.universities.includes(m.author.university));
+        }
+        if (activeFilters.fileTypes.length > 0) {
+            filtered = filtered.filter(m => activeFilters.fileTypes.includes(m.fileType));
+        }
+
         return filtered;
-    }, [materials, feedType, userUniversity, searchQuery, aiAnswer]);
+    }, [materials, feedType, userUniversity, searchQuery, aiAnswer, activeFilters]);
 
     return (
         <div className="p-6 md:p-10 max-w-7xl mx-auto animate-fade-in">
@@ -156,6 +216,12 @@ export const FeedView = ({ materials, savedMaterialIds, hasUpvoted, onMaterialCl
                             </button>
                         </div>
                         <div className="flex gap-2">
+                            <AdvancedFilter
+                                options={filterOptions}
+                                activeFilters={activeFilters}
+                                onFilterChange={setActiveFilters}
+                                onClear={clearFilters}
+                            />
                             <button className="p-2 rounded-lg bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-gray-600 dark:text-gray-300 transition-colors">
                                 <Grid size={20} />
                             </button>

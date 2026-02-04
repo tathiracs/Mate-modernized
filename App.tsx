@@ -7,6 +7,7 @@ import { KarmaToast } from './components/KarmaToast';
 import { LeaderboardView } from './components/LeaderboardView';
 import { Sidebar } from './components/Sidebar';
 import { StudyBuddy } from './components/StudyBuddy';
+import { StudyTimer } from './components/StudyTimer';
 import { YearInReview } from './components/YearInReview';
 import { currentUser, initialRequestsData, mockGroups, mockMaterialsData, POINT_SYSTEM } from './constants';
 import { FeedView } from './features/feed';
@@ -16,7 +17,7 @@ import { ProfileView } from './features/profile';
 import { RequestsView } from './features/requests';
 import { UploadView } from './features/upload';
 import { useKarma, useLanguage, useTheme } from './hooks';
-import { Material } from './types';
+import { Group, Material } from './types';
 import { getRankInfo } from './utils';
 
 const App = () => {
@@ -26,6 +27,7 @@ const App = () => {
     const { userKarma, notifications, addNotification } = useKarma(currentUser.karma);
     const [materials, setMaterials] = useState(mockMaterialsData);
     const [requests, setRequests] = useState(initialRequestsData);
+    const [groups, setGroups] = useState<Group[]>(mockGroups);
     const [savedMaterialIds, setSavedMaterialIds] = useState<Set<string>>(new Set());
     const [hasUpvoted, setHasUpvoted] = useState<Record<string, boolean>>({});
 
@@ -35,6 +37,11 @@ const App = () => {
     const [showFlashcards, setShowFlashcards] = useState(false);
     const [showConceptMap, setShowConceptMap] = useState(false);
     const [showYearReview, setShowYearReview] = useState(false);
+    const [showStudyTimer, setShowStudyTimer] = useState(false);
+
+    // Study session tracking
+    const [studySessions, setStudySessions] = useState<any[]>([]);
+    const [todayStudyTime, setTodayStudyTime] = useState(0);
 
     const rankInfo = getRankInfo(userKarma);
 
@@ -65,6 +72,25 @@ const App = () => {
 
     const handlePostRequest = () => {
         setView('requests');
+    };
+
+    const handleCreateGroup = (groupData: { name: string; description: string; isPrivate: boolean; themeColor: string }) => {
+        const newGroup: Group = {
+            id: `group-${Date.now()}`,
+            name: groupData.name,
+            description: groupData.description,
+            memberCount: 1,
+            isPrivate: groupData.isPrivate,
+            themeColor: groupData.themeColor
+        };
+        setGroups(prev => [newGroup, ...prev]);
+        addNotification("Group Created", 100);
+    };
+
+    const handleSessionComplete = (session: any) => {
+        setStudySessions(prev => [...prev, session]);
+        setTodayStudyTime(prev => prev + session.duration);
+        addNotification(`${session.type === 'pomodoro' ? 'Focus Session' : 'Break'} Complete!`, session.karmaEarned);
     };
 
     // Views rendering
@@ -112,7 +138,7 @@ const App = () => {
                     <UploadView
                         onBack={() => setView('feed')}
                         onUpload={handleUpload}
-                        groups={mockGroups}
+                        groups={groups}
                         lang={lang}
                     />
                 )}
@@ -123,9 +149,10 @@ const App = () => {
 
                 {view === 'groups' && (
                     <GroupsView
-                        groups={mockGroups}
+                        groups={groups}
                         currentUser={currentUser}
                         lang={lang}
+                        onCreateGroup={handleCreateGroup}
                     />
                 )}
 
@@ -192,6 +219,26 @@ const App = () => {
                     onClose={() => setShowYearReview(false)}
                 />
             )}
+
+            {showStudyTimer && (
+                <StudyTimer
+                    onClose={() => setShowStudyTimer(false)}
+                    onSessionComplete={handleSessionComplete}
+                    currentMaterial={selectedMaterial || undefined}
+                />
+            )}
+
+            {/* Floating Action Button - Study Timer */}
+            <button
+                onClick={() => setShowStudyTimer(true)}
+                className="fixed bottom-24 lg:bottom-8 right-8 w-16 h-16 bg-gradient-to-br from-[#0052FF] to-[#0040CC] text-white rounded-full shadow-2xl shadow-blue-500/40 flex items-center justify-center hover:scale-110 transition-all z-30 group animate-pulse-glow"
+                title="Start Study Session"
+            >
+                <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <div className="absolute -top-1 -right-1 w-3 h-3 bg-[#00FF85] rounded-full animate-ping"></div>
+            </button>
 
         </div>
     );
