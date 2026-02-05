@@ -70,6 +70,13 @@ export const TRANSLATIONS = {
       regenerate: "Regenerate",
       back: "Back",
       cancel: "Cancel"
+    },
+    logout: {
+      title: "Confirm Logout",
+      message: "Are you sure you want to log out? Your session will end and you'll need to log in again.",
+      warning: "Any unsaved progress will be lost.",
+      confirm: "Log Out",
+      cancel: "Cancel"
     }
   },
   si: {
@@ -142,6 +149,13 @@ export const TRANSLATIONS = {
       conceptMap: "සංකල්ප සිතියම",
       regenerate: "නැවත සකසන්න",
       back: "ආපසු",
+      cancel: "අවලංගු කරන්න"
+    },
+    logout: {
+      title: "ඉවත්වීම තහවුරු කරන්න",
+      message: "ඔබට ඇත්තටම ඉවත් වීමට අවශ්‍යද? ඔබේ සැසිය අවසන් වන අතර නැවත ඇතුල් විය යුතුය.",
+      warning: "සුරකින ලද්දේ නැති කිසිවක් අහිමි වේ.",
+      confirm: "ඉවත් වන්න",
       cancel: "අවලංගු කරන්න"
     }
   }

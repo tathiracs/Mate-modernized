@@ -3,6 +3,7 @@ import React, { lazy, useState } from 'react';
 import { LoginView, RegisterView } from './components/Auth';
 import { KarmaToast } from './components/KarmaToast';
 import { LeaderboardView } from './components/LeaderboardView';
+import { LogoutConfirmModal } from './components/LogoutConfirmModal';
 import { Sidebar } from './components/Sidebar';
 import { currentUser, initialRequestsData, mockGroups, mockMaterialsData, POINT_SYSTEM } from './constants';
 import { FeedView } from './features/feed';
@@ -40,6 +41,7 @@ const App = () => {
     const [showConceptMap, setShowConceptMap] = useState(false);
     const [showYearReview, setShowYearReview] = useState(false);
     const [showStudyTimer, setShowStudyTimer] = useState(false);
+    const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
     // Study session tracking
     const [studySessions, setStudySessions] = useState<any[]>([]);
@@ -110,6 +112,7 @@ const App = () => {
         setShowConceptMap(false);
         setShowYearReview(false);
         setShowStudyTimer(false);
+        setShowLogoutConfirm(false);
         
         // Reset study session data
         setStudySessions([]);
@@ -137,7 +140,7 @@ const App = () => {
                 rankInfo={rankInfo}
                 lang={lang}
                 setLang={setLang}
-                onLogout={handleLogout}
+                onLogout={() => setShowLogoutConfirm(true)}
             />
 
             <main className="flex-1 h-screen overflow-y-auto relative">
@@ -207,6 +210,14 @@ const App = () => {
 
             {/* Overlays / Modals */}
             <KarmaToast notifications={notifications} />
+
+            {showLogoutConfirm && (
+                <LogoutConfirmModal
+                    onConfirm={handleLogout}
+                    onCancel={() => setShowLogoutConfirm(false)}
+                    lang={lang}
+                />
+            )}
 
             {selectedMaterial && (
                 <MaterialDetailView
