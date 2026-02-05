@@ -38,11 +38,11 @@ export const Sidebar = React.memo(({ view, setView, theme, toggleTheme, userKarm
 
     return (
         <>
-            <aside className={`hidden lg:flex flex-col bg-white dark:bg-background-dark border-r border-gray-200/50 dark:border-white/5 transition-all duration-300 ${isCollapsed ? 'w-20' : 'w-72'} relative`}>
+            <aside className={`hidden lg:flex flex-col bg-white dark:bg-[#0B0F19] border-r border-gray-200/50 dark:border-white/5 transition-all duration-300 ${isCollapsed ? 'w-20' : 'w-72'} relative`}>
                 {/* Collapse Toggle */}
                 <button
                     onClick={() => setIsCollapsed(!isCollapsed)}
-                    className="absolute -right-3 top-8 w-6 h-6 bg-surface-light dark:bg-background-dark border border-gray-200 dark:border-white/10 rounded-full flex items-center justify-center text-gray-500 hover:text-primary-600 hover:border-primary-600 transition-all hover:scale-110 z-10 shadow-lg"
+                    className="absolute -right-3 top-8 w-6 h-6 bg-white dark:bg-[#0B0F19] border border-gray-200 dark:border-white/10 rounded-full flex items-center justify-center text-gray-500 dark:text-gray-400 hover:text-primary-600 hover:border-primary-600 transition-all hover:scale-110 z-10 shadow-lg"
                 >
                     {isCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
                 </button>
