@@ -1,11 +1,13 @@
+import { onAuthStateChanged } from 'firebase/auth';
 import { Menu } from 'lucide-react';
-import React, { lazy, useState } from 'react';
+import React, { lazy, useEffect, useState } from 'react';
 import { LoginView, RegisterView } from './components/Auth';
 import { KarmaToast } from './components/KarmaToast';
 import { LeaderboardView } from './components/LeaderboardView';
 import { LogoutConfirmModal } from './components/LogoutConfirmModal';
 import { Sidebar } from './components/Sidebar';
-import { currentUser, initialRequestsData, mockGroups, mockMaterialsData, POINT_SYSTEM } from './constants';
+import { initialRequestsData, mockGroups, POINT_SYSTEM } from './constants';
+import { SetupProfileView } from './features/auth/SetupProfileView';
 import { FeedView } from './features/feed';
 import { GroupsView } from './features/groups';
 import { MaterialDetailView } from './features/materialDetail';
@@ -13,7 +15,10 @@ import { ProfileView } from './features/profile';
 import { RequestsView } from './features/requests';
 import { UploadView } from './features/upload';
 import { useKarma, useLanguage, useTheme } from './hooks';
-import { Group, Material } from './types';
+import { auth } from './services/firebase';
+import { subscribeToMaterials } from './services/materialService';
+import { getUserProfile } from './services/userService';
+import { Group, Material, User } from './types';
 import { getRankInfo } from './utils';
 
 // Lazy load heavy components
@@ -27,8 +32,14 @@ const App = () => {
     const [view, setView] = useState('feed');
     const { theme, toggleTheme } = useTheme();
     const { lang, setLang } = useLanguage();
-    const { userKarma, notifications, addNotification, resetKarma } = useKarma(currentUser.karma);
-    const [materials, setMaterials] = useState(mockMaterialsData);
+
+    const [user, setUser] = useState<any>(null);
+    const [userProfile, setUserProfile] = useState<User | null>(null);
+    const { userKarma, notifications, addNotification, resetKarma } = useKarma(userProfile?.karma || 0);
+
+    const [isAuthenticated, setIsAuthenticated] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
+    const [materials, setMaterials] = useState<Material[]>([]);
     const [requests, setRequests] = useState(initialRequestsData);
     const [groups, setGroups] = useState<Group[]>(mockGroups);
     const [savedMaterialIds, setSavedMaterialIds] = useState<Set<string>>(new Set());
@@ -69,6 +80,49 @@ const App = () => {
         setSavedMaterialIds(newSet);
     };
 
+
+    useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                setUser(user);
+                setIsAuthenticated(true);
+
+                // Fetch user profile
+                const profile = await getUserProfile(user.uid);
+                if (profile) {
+                    setUserProfile(profile);
+                    if (view === 'login' || view === 'register' || view === 'setup_profile') {
+                        setView('feed');
+                    }
+                } else {
+                    // New user, needs setup
+                    setView('setup_profile');
+                }
+            } else {
+                setUser(null);
+                setUserProfile(null);
+                setIsAuthenticated(false);
+                setView('login');
+            }
+            setIsLoading(false);
+        });
+
+        return () => unsubscribe();
+    }, [view]);
+
+    // Subscrbe to materials feed
+    useEffect(() => {
+        const unsubscribe = subscribeToMaterials((newMaterials) => {
+            setMaterials(newMaterials);
+        });
+        return () => unsubscribe();
+    }, []);
+
+    const handleProfileComplete = (newProfile: User) => {
+        setUserProfile(newProfile);
+        setView('feed');
+    };
+
     const handleUpload = (groupId: string) => {
         addNotification("Upload Successful", POINT_SYSTEM.UPLOAD);
         setView('feed');
@@ -97,14 +151,19 @@ const App = () => {
         addNotification(`${session.type === 'pomodoro' ? 'Focus Session' : 'Break'} Complete!`, session.karmaEarned);
     };
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
+        try {
+            await auth.signOut();
+        } catch (error) {
+            console.error("Error signing out:", error);
+        }
         // Reset all user-specific state to initial values
-        setMaterials(mockMaterialsData);
+        setMaterials([]);
         setRequests(initialRequestsData);
         setGroups(mockGroups);
         setSavedMaterialIds(new Set());
         setHasUpvoted({});
-        
+
         // Close all modals
         setSelectedMaterial(null);
         setShowStudyBuddy(false);
@@ -113,21 +172,23 @@ const App = () => {
         setShowYearReview(false);
         setShowStudyTimer(false);
         setShowLogoutConfirm(false);
-        
+
         // Reset study session data
         setStudySessions([]);
         setTodayStudyTime(0);
-        
+
         // Reset karma and clear notifications
-        resetKarma(currentUser.karma);
-        
+        resetKarma(0);
+
         // Navigate to login
         setView('login');
     };
 
     // Views rendering
-    if (view === 'login') return <LoginView onSuccess={() => setView('feed')} onSwitchMode={() => setView('register')} />;
-    if (view === 'register') return <RegisterView onSuccess={() => setView('feed')} onSwitchMode={() => setView('login')} />;
+    if (isLoading) return <div className="flex items-center justify-center h-screen bg-background-light dark:bg-[#050505] text-gray-900 dark:text-white">Loading...</div>;
+    if (view === 'login') return <LoginView onSuccess={() => { }} onSwitchMode={() => setView('register')} />;
+    if (view === 'register') return <RegisterView onSuccess={() => { }} onSwitchMode={() => setView('login')} />;
+    if (view === 'setup_profile' && user) return <SetupProfileView user={user} onComplete={handleProfileComplete} />;
 
     return (
         <div className={`min-h-screen bg-background-light dark:bg-[#050505] text-gray-900 dark:text-white flex transition-colors duration-300 font-sans`}>
@@ -162,7 +223,7 @@ const App = () => {
                         requests={requests}
                         onSelectRequest={() => { }}
                         onPostRequest={handlePostRequest}
-                        userUniversity={currentUser.university}
+                        userUniversity={userProfile?.university || ''}
                         lang={lang}
                     />
                 )}
@@ -173,17 +234,18 @@ const App = () => {
                         onUpload={handleUpload}
                         groups={groups}
                         lang={lang}
+                        currentUser={userProfile!}
                     />
                 )}
 
                 {view === 'leaderboard' && (
-                    <LeaderboardView currentUserUniversity={currentUser.university} />
+                    <LeaderboardView currentUserUniversity={userProfile?.university || ''} />
                 )}
 
                 {view === 'groups' && (
                     <GroupsView
                         groups={groups}
-                        currentUser={currentUser}
+                        currentUser={userProfile!} // Fallback to mock for types if needed, but should be profile
                         lang={lang}
                         onCreateGroup={handleCreateGroup}
                     />
@@ -191,7 +253,7 @@ const App = () => {
 
                 {view === 'profile' && (
                     <ProfileView
-                        currentUser={currentUser}
+                        currentUser={userProfile!}
                         userKarma={userKarma}
                         onShowYearReview={() => setShowYearReview(true)}
                         lang={lang}
@@ -256,7 +318,7 @@ const App = () => {
 
             {showYearReview && (
                 <YearInReview
-                    username={currentUser.name}
+                    username={userProfile?.name || 'Scholar'}
                     onClose={() => setShowYearReview(false)}
                 />
             )}

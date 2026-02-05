@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { Language, TRANSLATIONS } from '../../constants/translations';
 import { analyzeFileMetadata } from '../../services/geminiService';
-import { Group } from '../../types';
+import { uploadMaterial } from '../../services/materialService';
+import { Group, User } from '../../types';
 
 interface UploadViewProps {
     onBack: () => void;
@@ -11,26 +12,60 @@ interface UploadViewProps {
     groups: Group[];
     preSelectedGroupId?: string;
     lang: Language;
+    currentUser: User;
 }
 
-export const UploadView = ({ onBack, onUpload, groups, preSelectedGroupId, lang }: UploadViewProps) => {
+export const UploadView = ({ onBack, onUpload, groups, preSelectedGroupId, lang, currentUser }: UploadViewProps) => {
     const [target, setTarget] = useState(preSelectedGroupId || 'public');
     const [formData, setFormData] = useState({ title: '', subject: '', description: '', tags: '' });
     const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [isUploading, setIsUploading] = useState(false);
     const t = TRANSLATIONS[lang];
 
-    const handleFileSimulate = async () => {
-        setIsAnalyzing(true);
-        // Simulate file name
-        const mockFilename = "Advanced_Calculus_Week_5_Notes.pdf";
-        const result = await analyzeFileMetadata(mockFilename);
-        setFormData({
-            title: result.title,
-            subject: result.subject,
-            description: result.description,
-            tags: result.tags.join(', ')
-        });
-        setIsAnalyzing(false);
+    const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files && e.target.files[0]) {
+            const file = e.target.files[0];
+            setSelectedFile(file);
+
+            setIsAnalyzing(true);
+            try {
+                // Determine file type handling based on extension or mime
+                // For now, assume we just simluate metadata extraction or use file name
+                const result = await analyzeFileMetadata(file.name);
+                setFormData({
+                    title: result.title,
+                    subject: result.subject,
+                    description: result.description,
+                    tags: result.tags.join(', ')
+                });
+            } catch (error) {
+                console.error("Analysis failed", error);
+            } finally {
+                setIsAnalyzing(false);
+            }
+        }
+    };
+
+    const handleUploadClick = async () => {
+        if (!selectedFile) return;
+        setIsUploading(true);
+        try {
+            await uploadMaterial(
+                selectedFile,
+                formData.title,
+                formData.subject,
+                formData.description,
+                formData.tags.split(',').map(tag => tag.trim()),
+                currentUser
+            );
+            onUpload(target);
+        } catch (error) {
+            console.error("Upload failed", error);
+            alert("Upload failed. Please try again.");
+        } finally {
+            setIsUploading(false);
+        }
     };
 
     return (
@@ -42,25 +77,35 @@ export const UploadView = ({ onBack, onUpload, groups, preSelectedGroupId, lang 
             <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-8">{t.nav.upload}</h2>
 
             <div className="bg-white dark:bg-[#111] p-8 rounded-3xl border border-gray-200 dark:border-white/5 shadow-xl">
-                <div
-                    onClick={handleFileSimulate}
-                    className="border-2 border-dashed border-gray-200 dark:border-white/10 rounded-2xl p-12 text-center mb-8 hover:border-[#0052FF] hover:bg-[#0052FF]/5 transition-all cursor-pointer relative overflow-hidden group"
-                >
-                    {isAnalyzing && (
-                        <div className="absolute inset-0 bg-white/80 dark:bg-black/80 flex items-center justify-center z-10 backdrop-blur-sm">
-                            <div className="flex flex-col items-center animate-pulse">
-                                <Sparkles className="text-[#0052FF] mb-2" />
-                                <span className="font-bold text-[#0052FF]">AI Analyzing File...</span>
+                <div className="relative">
+                    <input
+                        type="file"
+                        onChange={handleFileSelect}
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
+                    />
+                    <div
+                        className={`border-2 border-dashed rounded-2xl p-12 text-center mb-8 transition-all relative overflow-hidden group
+                            ${selectedFile ? 'border-[#00FF85] bg-[#00FF85]/5' : 'border-gray-200 dark:border-white/10 hover:border-[#0052FF] hover:bg-[#0052FF]/5'}
+                        `}
+                    >
+                        {isAnalyzing && (
+                            <div className="absolute inset-0 bg-white/80 dark:bg-black/80 flex items-center justify-center z-30 backdrop-blur-sm">
+                                <div className="flex flex-col items-center animate-pulse">
+                                    <Sparkles className="text-[#0052FF] mb-2" />
+                                    <span className="font-bold text-[#0052FF]">AI Analyzing File...</span>
+                                </div>
                             </div>
+                        )}
+                        <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform ${selectedFile ? 'bg-[#00FF85]/10 text-[#00FF85]' : 'bg-[#0052FF]/10 text-[#0052FF]'}`}>
+                            {selectedFile ? <Sparkles size={32} /> : <Upload size={32} />}
                         </div>
-                    )}
-                    <div className="w-16 h-16 rounded-full bg-[#0052FF]/10 text-[#0052FF] flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
-                        <Upload size={32} />
-                    </div>
-                    <h3 className="font-bold text-lg mb-2 dark:text-white">Click to Upload (Simulate)</h3>
-                    <p className="text-gray-500 text-sm">PDF, DOCX, TXT (Max 10MB)</p>
-                    <div className="mt-4 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gradient-to-r from-[#0052FF]/10 to-[#00FF85]/10 text-xs font-bold text-[#0052FF]">
-                        <Sparkles size={12} /> Auto-Fill Enabled
+                        <h3 className="font-bold text-lg mb-2 dark:text-white">
+                            {selectedFile ? selectedFile.name : "Click to Upload"}
+                        </h3>
+                        <p className="text-gray-500 text-sm">PDF, DOCX, TXT (Max 10MB)</p>
+                        <div className="mt-4 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gradient-to-r from-[#0052FF]/10 to-[#00FF85]/10 text-xs font-bold text-[#0052FF]">
+                            <Sparkles size={12} /> Auto-Fill Enabled
+                        </div>
                     </div>
                 </div>
 
@@ -112,8 +157,8 @@ export const UploadView = ({ onBack, onUpload, groups, preSelectedGroupId, lang 
                         ></textarea>
                     </div>
 
-                    <Button className="w-full py-4" size="lg" onClick={() => onUpload(target)}>
-                        Upload & Earn 150 Karma
+                    <Button className="w-full py-4" size="lg" onClick={handleUploadClick} disabled={!selectedFile || isUploading}>
+                        {isUploading ? 'Uploading...' : 'Upload & Earn 150 Karma'}
                     </Button>
                 </div>
             </div>

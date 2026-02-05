@@ -9,6 +9,7 @@ export interface User {
   referralCount?: number;
   unlockedFeatures?: string[];
   university: string;
+  joinedAt?: string;
 }
 
 export interface Comment {
@@ -33,10 +34,18 @@ export interface Material {
   title: string;
   subject: string;
   description: string;
-  author: User;
+
+  // Denormalized Author Data
+  authorId: string;
+  authorName: string;
+  authorUniversity: string;
+  authorRole: 'student' | 'verified_student' | 'moderator';
+  author?: User; // Optional for UI backward compatibility during refactor
+
   upvotes: number;
   downloadUrl: string; // In a real app, this is a Firebase Storage URL
-  fileType: 'pdf' | 'docx' | 'txt';
+  storagePath: string; // For deletion
+  fileType: 'pdf' | 'docx' | 'txt' | 'jpg' | 'png';
   uploadDate: string;
   content: string; // Mock content for AI analysis
   tags: string[];

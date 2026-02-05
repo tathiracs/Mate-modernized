@@ -65,14 +65,14 @@ export const MaterialCard = React.memo(({ material, isSaved, isUpvoted, onClick,
                 {/* Author */}
                 <div className="flex items-center gap-2 mb-4 pb-4 border-b border-gray-100 dark:border-white/5">
                     <div className="w-8 h-8 rounded-full bg-[#0052FF] flex items-center justify-center text-white text-sm font-bold shadow-md">
-                        {material.author.name.charAt(0)}
+                        {material.authorName.charAt(0)}
                     </div>
                     <div className="flex-1 min-w-0">
                         <div className="font-medium text-sm text-gray-900 dark:text-white truncate">
-                            {material.author.name}
+                            {material.authorName}
                         </div>
                         <div className="text-xs text-gray-500 truncate">
-                            {material.author.university}
+                            {material.authorUniversity}
                         </div>
                     </div>
                 </div>

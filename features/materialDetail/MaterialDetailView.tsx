@@ -47,11 +47,11 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
                 <div className="mt-auto pt-6 border-t border-gray-200 dark:border-white/10">
                     <div className="flex items-center gap-3 mb-2">
                         <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center font-bold">
-                            {material.author.name.charAt(0)}
+                            {material.authorName.charAt(0)}
                         </div>
                         <div>
-                            <div className="font-bold text-gray-900 dark:text-white">{material.author.name}</div>
-                            <div className="text-xs text-gray-500">{material.author.university}</div>
+                            <div className="font-bold text-gray-900 dark:text-white">{material.authorName}</div>
+                            <div className="text-xs text-gray-500">{material.authorUniversity}</div>
                         </div>
                     </div>
                 </div>

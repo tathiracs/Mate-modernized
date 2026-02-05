@@ -45,7 +45,7 @@ export const FeedView = ({ materials, savedMaterialIds, hasUpvoted, onMaterialCl
         materials.forEach(m => {
             subjects.add(m.subject);
             m.tags.forEach(tag => tags.add(tag));
-            universities.add(m.author.university);
+            universities.add(m.authorUniversity);
             fileTypes.add(m.fileType);
         });
 
@@ -86,7 +86,7 @@ export const FeedView = ({ materials, savedMaterialIds, hasUpvoted, onMaterialCl
 
         // Feed type filter
         if (feedType === 'university') {
-            filtered = filtered.filter((m: Material) => m.author.university === userUniversity);
+            filtered = filtered.filter((m: Material) => m.authorUniversity === userUniversity);
         }
 
         // Search filter
@@ -105,7 +105,7 @@ export const FeedView = ({ materials, savedMaterialIds, hasUpvoted, onMaterialCl
             filtered = filtered.filter(m => m.tags.some(tag => activeFilters.tags.includes(tag)));
         }
         if (activeFilters.universities.length > 0) {
-            filtered = filtered.filter(m => activeFilters.universities.includes(m.author.university));
+            filtered = filtered.filter(m => activeFilters.universities.includes(m.authorUniversity));
         }
         if (activeFilters.fileTypes.length > 0) {
             filtered = filtered.filter(m => activeFilters.fileTypes.includes(m.fileType));
