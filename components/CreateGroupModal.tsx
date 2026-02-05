@@ -93,8 +93,8 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onC
                                 type="button"
                                 onClick={() => setFormData({ ...formData, isPrivate: false })}
                                 className={`p-4 rounded-xl border-2 transition-all ${!formData.isPrivate
-                                        ? 'border-[#0052FF] bg-[#0052FF]/5'
-                                        : 'border-gray-200 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/20'
+                                    ? 'border-[#0052FF] bg-[#0052FF]/5'
+                                    : 'border-gray-200 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/20'
                                     }`}
                             >
                                 <Unlock size={24} className={`mx-auto mb-2 ${!formData.isPrivate ? 'text-[#0052FF]' : 'text-gray-400'}`} />
@@ -105,8 +105,8 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onC
                                 type="button"
                                 onClick={() => setFormData({ ...formData, isPrivate: true })}
                                 className={`p-4 rounded-xl border-2 transition-all ${formData.isPrivate
-                                        ? 'border-[#0052FF] bg-[#0052FF]/5'
-                                        : 'border-gray-200 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/20'
+                                    ? 'border-[#0052FF] bg-[#0052FF]/5'
+                                    : 'border-gray-200 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/20'
                                     }`}
                             >
                                 <Lock size={24} className={`mx-auto mb-2 ${formData.isPrivate ? 'text-[#0052FF]' : 'text-gray-400'}`} />
@@ -128,13 +128,13 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({ onClose, onC
                                     type="button"
                                     onClick={() => setFormData({ ...formData, themeColor: color })}
                                     className={`w-10 h-10 rounded-lg transition-all ${formData.themeColor === color
-                                            ? 'ring-2 ring-offset-2 ring-offset-white dark:ring-offset-[#111] scale-110'
-                                            : 'hover:scale-105'
+                                        ? 'ring-2 ring-offset-2 ring-offset-white dark:ring-offset-[#111] scale-110'
+                                        : 'hover:scale-105'
                                         }`}
                                     style={{
                                         backgroundColor: color,
-                                        ringColor: color
-                                    }}
+                                        '--tw-ring-color': color,
+                                    } as React.CSSProperties}
                                 />
                             ))}
                         </div>

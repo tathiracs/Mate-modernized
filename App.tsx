@@ -1,14 +1,9 @@
 import { Menu } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { lazy, useState } from 'react';
 import { LoginView, RegisterView } from './components/Auth';
-import { ConceptMap } from './components/ConceptMap';
-import { FlashcardGenerator } from './components/FlashcardGenerator';
 import { KarmaToast } from './components/KarmaToast';
 import { LeaderboardView } from './components/LeaderboardView';
 import { Sidebar } from './components/Sidebar';
-import { StudyBuddy } from './components/StudyBuddy';
-import { StudyTimer } from './components/StudyTimer';
-import { YearInReview } from './components/YearInReview';
 import { currentUser, initialRequestsData, mockGroups, mockMaterialsData, POINT_SYSTEM } from './constants';
 import { FeedView } from './features/feed';
 import { GroupsView } from './features/groups';
@@ -19,6 +14,13 @@ import { UploadView } from './features/upload';
 import { useKarma, useLanguage, useTheme } from './hooks';
 import { Group, Material } from './types';
 import { getRankInfo } from './utils';
+
+// Lazy load heavy components
+const StudyBuddy = lazy(() => import('./components/StudyBuddy').then(m => ({ default: m.StudyBuddy })));
+const ConceptMap = lazy(() => import('./components/ConceptMap').then(m => ({ default: m.ConceptMap })));
+const FlashcardGenerator = lazy(() => import('./components/FlashcardGenerator').then(m => ({ default: m.FlashcardGenerator })));
+const YearInReview = lazy(() => import('./components/YearInReview').then(m => ({ default: m.YearInReview })));
+const StudyTimer = lazy(() => import('./components/StudyTimer').then(m => ({ default: m.StudyTimer })));
 
 const App = () => {
     const [view, setView] = useState('feed');
@@ -98,7 +100,7 @@ const App = () => {
     if (view === 'register') return <RegisterView onSuccess={() => setView('feed')} onSwitchMode={() => setView('login')} />;
 
     return (
-        <div className={`min-h-screen bg-gray-50 dark:bg-[#050505] text-gray-900 dark:text-white flex transition-colors duration-300 font-sans`}>
+        <div className={`min-h-screen bg-background-light dark:bg-[#050505] text-gray-900 dark:text-white flex transition-colors duration-300 font-sans`}>
             <Sidebar
                 view={view}
                 setView={setView}
@@ -231,13 +233,14 @@ const App = () => {
             {/* Floating Action Button - Study Timer */}
             <button
                 onClick={() => setShowStudyTimer(true)}
-                className="fixed bottom-24 lg:bottom-8 right-8 w-16 h-16 bg-gradient-to-br from-[#0052FF] to-[#0040CC] text-white rounded-full shadow-2xl shadow-blue-500/40 flex items-center justify-center hover:scale-110 transition-all z-30 group animate-pulse-glow"
+                className="fixed bottom-24 lg:bottom-8 right-8 w-16 h-16 bg-[#4F46E5] text-white rounded-full shadow-2xl shadow-indigo-500/40 flex items-center justify-center hover:scale-110 transition-all z-50 group"
                 title="Start Study Session"
+                style={{ backgroundColor: '#4F46E5', color: 'white' }}
             >
-                <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="#FFFFFF" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                <div className="absolute -top-1 -right-1 w-3 h-3 bg-[#00FF85] rounded-full animate-ping"></div>
+                <div className="absolute -top-1 -right-1 w-3 h-3 bg-[#10B981] rounded-full animate-ping"></div>
             </button>
 
         </div>

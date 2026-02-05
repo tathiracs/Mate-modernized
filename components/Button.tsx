@@ -10,10 +10,10 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ variant = 'primary', size = 'md', isLoading, children, className = '', disabled, ...props }, ref) => {
-    const baseStyles = 'inline-flex items-center justify-center font-medium rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed relative overflow-hidden group';
+    const baseStyles = 'inline-flex items-center justify-center font-medium rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:cursor-not-allowed relative overflow-hidden group';
 
     const variants = {
-      primary: 'bg-gradient-to-r from-[#0052FF] to-[#0040CC] text-white hover:from-[#0040CC] hover:to-[#0030AA] focus:ring-[#0052FF] shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 hover:scale-105',
+      primary: 'bg-gradient-to-r from-[#0052FF] to-[#0040CC] text-white hover:from-[#0040CC] hover:to-[#0030AA] focus:ring-[#0052FF] shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 hover:scale-105 disabled:from-gray-300 disabled:to-gray-400 disabled:text-gray-500 disabled:shadow-none dark:disabled:from-white/10 dark:disabled:to-white/10 dark:disabled:text-gray-500',
       secondary: 'bg-gray-100 dark:bg-white/10 text-gray-900 dark:text-white hover:bg-gray-200 dark:hover:bg-white/20 focus:ring-gray-400 hover:scale-105',
       outline: 'border-2 border-gray-200 dark:border-white/20 text-gray-700 dark:text-gray-300 hover:border-[#0052FF] hover:text-[#0052FF] dark:hover:border-[#0052FF] dark:hover:text-[#0052FF] focus:ring-[#0052FF] hover:bg-[#0052FF]/5',
       ghost: 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10 focus:ring-gray-400 hover:scale-105',

@@ -110,7 +110,7 @@ export const StudyTimer: React.FC<StudyTimerProps> = ({ onClose, onSessionComple
                 <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-white/10">
                     <div className="flex items-center gap-3">
                         <div className={`w-10 h-10 rounded-xl flex items-center justify-center`} style={{ backgroundColor: `${config.color}20` }}>
-                            <Icon size={20} style={{ color: config.color }} />
+                            <Icon size={20} color={config.color} />
                         </div>
                         <div>
                             <h2 className="font-bold text-gray-900 dark:text-white">{config.label}</h2>
@@ -214,8 +214,8 @@ export const StudyTimer: React.FC<StudyTimerProps> = ({ onClose, onSessionComple
                                     onClick={() => !isRunning && setSessionType(type)}
                                     disabled={isRunning}
                                     className={`p-3 rounded-xl text-xs font-medium transition-all ${sessionType === type
-                                            ? 'text-white shadow-lg'
-                                            : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
+                                        ? 'text-white shadow-lg'
+                                        : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
                                         } ${isRunning ? 'opacity-50 cursor-not-allowed' : ''}`}
                                     style={sessionType === type ? { backgroundColor: typeConfig.color } : {}}
                                 >

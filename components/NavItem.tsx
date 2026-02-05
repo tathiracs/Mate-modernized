@@ -17,8 +17,8 @@ export const NavItem = React.memo(({ icon: Icon, label, active, onClick, badge, 
             className={`
                 relative flex items-center gap-3 w-full px-4 py-3 rounded-xl font-medium transition-all group
                 ${active
-                    ? 'bg-gradient-to-r from-[#0052FF] to-[#0040CC] !text-white shadow-lg shadow-blue-500/30'
-                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 hover:text-gray-900 dark:hover:text-white'
+                    ? '!bg-primary-600 !text-white shadow-lg shadow-primary-600/30'
+                    : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 hover:text-gray-900 dark:hover:text-white'
                 }
                 ${isCollapsed ? 'justify-center' : ''}
                 hover:scale-105
@@ -26,12 +26,12 @@ export const NavItem = React.memo(({ icon: Icon, label, active, onClick, badge, 
         >
             {/* Hover Glow Effect - Behind everything */}
             {!active && (
-                <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#0052FF]/0 to-[#00FF85]/0 group-hover:from-[#0052FF]/10 group-hover:to-[#00FF85]/10 transition-all duration-300 pointer-events-none -z-10"></div>
+                <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-primary-600/0 to-secondary-500/0 group-hover:from-primary-600/10 group-hover:to-secondary-500/10 transition-all duration-300 pointer-events-none -z-10"></div>
             )}
 
             {/* Active Indicator */}
             {active && !isCollapsed && (
-                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-white rounded-r-full z-0"></div>
+                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-white/20 rounded-r-full z-0"></div>
             )}
 
             {/* Content Container - Above background effects */}
@@ -45,8 +45,7 @@ export const NavItem = React.memo(({ icon: Icon, label, active, onClick, badge, 
                 {/* Label - Always show when not collapsed */}
                 {!isCollapsed && (
                     <span
-                        className={`flex-1 text-left text-sm whitespace-nowrap overflow-hidden text-ellipsis ${active ? 'text-white' : ''}`}
-                        style={active ? { color: '#ffffff !important' } as React.CSSProperties : undefined}
+                        className={`flex-1 text-left text-sm whitespace-nowrap overflow-hidden text-ellipsis ${active ? 'text-white font-semibold' : ''}`}
                     >
                         {label}
                     </span>

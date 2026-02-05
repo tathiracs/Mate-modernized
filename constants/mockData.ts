@@ -6,7 +6,10 @@ export const currentUser: User = {
     karma: 1240,
     badges: ['Math Wizard', 'Top Contributor'],
     role: 'verified_student',
-    university: 'Stanford University'
+    university: 'Stanford University',
+    referralCode: 'MATE-KA38',
+    referralCount: 2,
+    unlockedFeatures: []
 };
 
 export const mockGroups: Group[] = [

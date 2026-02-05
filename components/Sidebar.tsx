@@ -38,20 +38,19 @@ export const Sidebar = React.memo(({ view, setView, theme, toggleTheme, userKarm
 
     return (
         <>
-            {/* Desktop Sidebar */}
-            <aside className={`hidden lg:flex flex-col bg-white dark:bg-[#0A0A0A] border-r border-gray-200 dark:border-white/10 transition-all duration-300 ${isCollapsed ? 'w-20' : 'w-72'} relative`}>
+            <aside className={`hidden lg:flex flex-col bg-white dark:bg-background-dark border-r border-gray-200/50 dark:border-white/5 transition-all duration-300 ${isCollapsed ? 'w-20' : 'w-72'} relative`}>
                 {/* Collapse Toggle */}
                 <button
                     onClick={() => setIsCollapsed(!isCollapsed)}
-                    className="absolute -right-3 top-8 w-6 h-6 bg-white dark:bg-[#111] border border-gray-200 dark:border-white/10 rounded-full flex items-center justify-center text-gray-500 hover:text-[#0052FF] hover:border-[#0052FF] transition-all hover:scale-110 z-10 shadow-lg"
+                    className="absolute -right-3 top-8 w-6 h-6 bg-surface-light dark:bg-background-dark border border-gray-200 dark:border-white/10 rounded-full flex items-center justify-center text-gray-500 hover:text-primary-600 hover:border-primary-600 transition-all hover:scale-110 z-10 shadow-lg"
                 >
                     {isCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
                 </button>
 
                 {/* Logo */}
-                <div className="p-6 border-b border-gray-200 dark:border-white/10">
+                <div className="p-6 border-b border-gray-200 dark:border-white/5">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#0052FF] to-[#00FF85] flex items-center justify-center shadow-lg shadow-blue-500/20 animate-pulse-glow">
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary-600 to-secondary-500 flex items-center justify-center shadow-lg shadow-primary-500/20 animate-pulse-glow">
                             <span className="font-bold text-xl text-white">M</span>
                         </div>
                         {!isCollapsed && (
@@ -75,8 +74,8 @@ export const Sidebar = React.memo(({ view, setView, theme, toggleTheme, userKarm
 
                 {/* Rank Progress */}
                 {!isCollapsed && (
-                    <div className="p-4 border-t border-gray-200 dark:border-white/10 animate-slide-up">
-                        <div className="bg-gradient-to-br from-[#0052FF]/5 to-[#00FF85]/5 dark:from-[#0052FF]/10 dark:to-[#00FF85]/10 rounded-2xl p-4 border border-[#0052FF]/20 relative overflow-hidden group hover:scale-105 transition-transform cursor-pointer">
+                    <div className="p-4 border-t border-gray-200 dark:border-white/5 animate-slide-up">
+                        <div className="bg-gradient-to-br from-primary-600/5 to-secondary-500/5 dark:from-primary-600/10 dark:to-secondary-500/10 rounded-2xl p-4 border border-primary-600/20 relative overflow-hidden group hover:scale-105 transition-transform cursor-pointer">
                             <div className="absolute top-0 right-0 p-2 opacity-10">
                                 <Crown size={40} className={rankInfo.currentRank.color} />
                             </div>
@@ -88,14 +87,14 @@ export const Sidebar = React.memo(({ view, setView, theme, toggleTheme, userKarm
                                 </div>
 
                                 <div className="flex items-center gap-2 mb-3">
-                                    <Zap size={18} className="text-[#FF8A00]" fill="currentColor" />
+                                    <Zap size={18} className="text-gold" fill="currentColor" />
                                     <span className="text-2xl font-bold text-gray-900 dark:text-white">{userKarma.toLocaleString()}</span>
                                     <span className="text-sm text-gray-500">pts</span>
                                 </div>
 
                                 <div className="w-full bg-gray-200 dark:bg-gray-800 h-2 rounded-full overflow-hidden mb-2">
                                     <div
-                                        className="bg-gradient-to-r from-[#0052FF] to-[#00FF85] h-full rounded-full transition-all duration-1000 relative"
+                                        className="bg-gradient-to-r from-primary-600 to-secondary-500 h-full rounded-full transition-all duration-1000 relative"
                                         style={{ width: `${rankInfo.progress}%` }}
                                     >
                                         <div className="absolute inset-0 bg-white/20 animate-pulse"></div>
@@ -103,7 +102,7 @@ export const Sidebar = React.memo(({ view, setView, theme, toggleTheme, userKarm
                                 </div>
 
                                 <p className="text-xs text-gray-500">
-                                    {rankInfo.nextRank.threshold - userKarma} pts to <span className="font-bold text-[#0052FF]">{rankInfo.nextRank.name}</span>
+                                    {rankInfo.nextRank.threshold - userKarma} pts to <span className="font-bold text-primary-600">{rankInfo.nextRank.name}</span>
                                 </p>
                             </div>
 

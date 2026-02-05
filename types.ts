@@ -4,7 +4,10 @@ export interface User {
   name: string;
   karma: number;
   badges: string[];
-  role: 'student' | 'verified_student';
+  role: 'student' | 'verified_student' | 'moderator';
+  referralCode?: string;
+  referralCount?: number;
+  unlockedFeatures?: string[];
   university: string;
 }
 
@@ -38,6 +41,8 @@ export interface Material {
   content: string; // Mock content for AI analysis
   tags: string[];
   groupId?: string; // Optional: If belongs to a group
+  views?: number; // Number of times viewed
+  downloads?: number; // Number of times downloaded
 }
 
 export interface RequestResponse {
