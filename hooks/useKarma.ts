@@ -15,5 +15,10 @@ export const useKarma = (initialKarma: number) => {
         }, 3000);
     }, []);
 
-    return { userKarma, setUserKarma, notifications, addNotification };
+    const resetKarma = useCallback((initialValue: number) => {
+        setUserKarma(initialValue);
+        setNotifications([]);
+    }, []);
+
+    return { userKarma, setUserKarma, notifications, addNotification, resetKarma };
 };

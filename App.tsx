@@ -26,7 +26,7 @@ const App = () => {
     const [view, setView] = useState('feed');
     const { theme, toggleTheme } = useTheme();
     const { lang, setLang } = useLanguage();
-    const { userKarma, notifications, addNotification } = useKarma(currentUser.karma);
+    const { userKarma, notifications, addNotification, resetKarma } = useKarma(currentUser.karma);
     const [materials, setMaterials] = useState(mockMaterialsData);
     const [requests, setRequests] = useState(initialRequestsData);
     const [groups, setGroups] = useState<Group[]>(mockGroups);
@@ -95,6 +95,33 @@ const App = () => {
         addNotification(`${session.type === 'pomodoro' ? 'Focus Session' : 'Break'} Complete!`, session.karmaEarned);
     };
 
+    const handleLogout = () => {
+        // Reset all user-specific state to initial values
+        setMaterials(mockMaterialsData);
+        setRequests(initialRequestsData);
+        setGroups(mockGroups);
+        setSavedMaterialIds(new Set());
+        setHasUpvoted({});
+        
+        // Close all modals
+        setSelectedMaterial(null);
+        setShowStudyBuddy(false);
+        setShowFlashcards(false);
+        setShowConceptMap(false);
+        setShowYearReview(false);
+        setShowStudyTimer(false);
+        
+        // Reset study session data
+        setStudySessions([]);
+        setTodayStudyTime(0);
+        
+        // Reset karma and clear notifications
+        resetKarma(currentUser.karma);
+        
+        // Navigate to login
+        setView('login');
+    };
+
     // Views rendering
     if (view === 'login') return <LoginView onSuccess={() => setView('feed')} onSwitchMode={() => setView('register')} />;
     if (view === 'register') return <RegisterView onSuccess={() => setView('feed')} onSwitchMode={() => setView('login')} />;
@@ -110,7 +137,7 @@ const App = () => {
                 rankInfo={rankInfo}
                 lang={lang}
                 setLang={setLang}
-                onLogout={() => setView('login')}
+                onLogout={handleLogout}
             />
 
             <main className="flex-1 h-screen overflow-y-auto relative">
