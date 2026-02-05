@@ -110,6 +110,7 @@ const App = () => {
                 rankInfo={rankInfo}
                 lang={lang}
                 setLang={setLang}
+                onLogout={() => setView('login')}
             />
 
             <main className="flex-1 h-screen overflow-y-auto relative">

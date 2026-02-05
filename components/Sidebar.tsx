@@ -4,6 +4,7 @@ import {
     Crown,
     Globe,
     Home,
+    LogOut,
     MessageSquare,
     Moon,
     Sun,
@@ -30,9 +31,10 @@ interface SidebarProps {
     };
     lang: Language;
     setLang: (lang: Language) => void;
+    onLogout: () => void;
 }
 
-export const Sidebar = React.memo(({ view, setView, theme, toggleTheme, userKarma, rankInfo, lang, setLang }: SidebarProps) => {
+export const Sidebar = React.memo(({ view, setView, theme, toggleTheme, userKarma, rankInfo, lang, setLang, onLogout }: SidebarProps) => {
     const t = TRANSLATIONS[lang];
     const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -135,6 +137,16 @@ export const Sidebar = React.memo(({ view, setView, theme, toggleTheme, userKarm
                             <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{lang === 'en' ? 'සිංහල' : 'English'}</span>
                         </button>
                     )}
+
+                    {/* Logout Button */}
+                    <button
+                        onClick={onLogout}
+                        className={`flex items-center gap-3 w-full p-3 rounded-xl hover:bg-red-50 dark:hover:bg-red-500/10 transition-all hover:scale-105 text-red-600 dark:text-red-400 ${isCollapsed ? 'justify-center' : ''}`}
+                        aria-label="Logout"
+                    >
+                        <LogOut size={20} />
+                        {!isCollapsed && <span className="text-sm font-medium">{t.nav.logout}</span>}
+                    </button>
                 </div>
             </aside>
 
