@@ -90,11 +90,7 @@ export const YearInReview: React.FC<Props> = ({ onClose, username, stats }) => {
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-xl animate-fade-in p-4">
             <div ref={contentRef} className="relative w-full max-w-lg bg-gradient-to-br from-[#1a1a1a] to-[#000] border border-white/10 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
-                {/* Confetti / Decor */}
-                <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-                    <div className="absolute top-[-10%] right-[-10%] w-64 h-64 bg-[#0052FF] opacity-20 blur-[80px] rounded-full"></div>
-                    <div className="absolute bottom-[-10%] left-[-10%] w-64 h-64 bg-[#00FF85] opacity-20 blur-[80px] rounded-full"></div>
-                </div>
+                {/* Confetti / Decor - REMOVED */}
 
                 <button onClick={onClose} className="absolute top-4 right-4 text-white/50 hover:text-white z-20" data-html2canvas-ignore>
                     <X size={24} />

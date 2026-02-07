@@ -175,11 +175,42 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
             {/* Content Viewer (Mock) */}
             <div className="flex-1 bg-white dark:bg-[#111] p-8 md:p-16 overflow-y-auto flex justify-center">
                 <div className="max-w-3xl w-full bg-white dark:bg-white text-black shadow-2xl min-h-[1000px] p-12 rounded-sm relative">
-                    {/* Mock Document Content */}
-                    <h2 className="text-3xl font-serif font-bold mb-6 border-b-2 border-black pb-4">{material.title}</h2>
-                    <p className="font-serif text-lg leading-loose mb-6">
-                        {material.content}
-                    </p>
+                    {/* Document Content */}
+                    <div className="min-h-[600px]">
+                        {material.downloadUrl ? (
+                            <>
+                                {['jpg', 'jpeg', 'png', 'gif'].includes(material.fileType.toLowerCase()) ? (
+                                    <div className="flex justify-center">
+                                        <img
+                                            src={material.downloadUrl}
+                                            alt={material.title}
+                                            className="max-w-full h-auto rounded-lg shadow-md"
+                                        />
+                                    </div>
+                                ) : material.fileType.toLowerCase() === 'pdf' ? (
+                                    <iframe
+                                        src={material.downloadUrl}
+                                        className="w-full h-[800px] border-none rounded-lg shadow-sm"
+                                        title={material.title}
+                                    />
+                                ) : (
+                                    <div className="text-center py-20">
+                                        <p className="text-xl text-gray-500 mb-4">Preview not available for this file type.</p>
+                                        <p className="font-serif text-lg leading-loose whitespace-pre-wrap text-left bg-gray-50 p-6 rounded-lg">
+                                            {material.content}
+                                        </p>
+                                    </div>
+                                )}
+                            </>
+                        ) : (
+                            <div>
+                                <h2 className="text-3xl font-serif font-bold mb-6 border-b-2 border-black pb-4">{material.title}</h2>
+                                <p className="font-serif text-lg leading-loose whitespace-pre-wrap">
+                                    {material.content}
+                                </p>
+                            </div>
+                        )}
+                    </div>
                     <div className="h-64 bg-gray-100 rounded mb-6 flex items-center justify-center text-gray-400 font-serif italic">
                         [Diagram: Calculus Visualization]
                     </div>
