@@ -1,0 +1,56 @@
+
+export const rateMaterial = async (materialId: string, userId: string, rating: number) => {
+    try {
+        await runTransaction(db, async (transaction) => {
+            const materialRef = doc(db, 'materials', materialId);
+            const ratingRef = doc(db, 'materials', materialId, 'ratings', userId);
+
+            const materialDoc = await transaction.get(materialRef);
+            const ratingDoc = await transaction.get(ratingRef);
+
+            if (!materialDoc.exists()) {
+                throw "Material does not exist!";
+            }
+
+            const data = materialDoc.data();
+            let currentAvg = data.rating || 0;
+            let currentCount = data.ratingCount || 0;
+            let oldRating = 0;
+
+            if (ratingDoc.exists()) {
+                oldRating = ratingDoc.data().value;
+                // Update
+                const newTotal = (currentAvg * currentCount) - oldRating + rating;
+                const newAvg = currentCount > 0 ? newTotal / currentCount : rating;
+                
+                transaction.update(materialRef, { rating: newAvg });
+                transaction.update(ratingRef, { value: rating, updatedAt: serverTimestamp() });
+            } else {
+                // New
+                const newTotal = (currentAvg * currentCount) + rating;
+                const newCount = currentCount + 1;
+                const newAvg = newTotal / newCount;
+
+                transaction.update(materialRef, { rating: newAvg, ratingCount: newCount });
+                transaction.set(ratingRef, { value: rating, updatedAt: serverTimestamp() });
+            }
+        });
+        return true;
+    } catch (error) {
+        console.error("Error rating material:", error);
+        throw error;
+    }
+};
+
+export const getUserRating = async (materialId: string, userId: string): Promise<number | null> => {
+    try {
+        const ratingDoc = await getDoc(doc(db, 'materials', materialId, 'ratings', userId));
+        if (ratingDoc.exists()) {
+            return ratingDoc.data().value;
+        }
+        return null;
+    } catch (error) {
+        console.error("Error getting user rating:", error);
+        return null; // Don't throw, just return null if fail
+    }
+};

@@ -1,6 +1,7 @@
-import { ArrowUp, Bookmark, Download, Eye, Share2 } from 'lucide-react';
+import { ArrowUp, Bookmark, Download, Eye, Share2, Star } from 'lucide-react';
 import React from 'react';
-import { Material } from '../types';
+import { useShare } from '../hooks/useShare';
+import { Material, User } from '../types';
 
 interface MaterialCardProps {
     material: Material;
@@ -9,9 +10,16 @@ interface MaterialCardProps {
     onClick: (material: Material) => void;
     onUpvote: (id: string, e: React.MouseEvent) => void;
     onSave: (id: string, e: React.MouseEvent) => void;
+    currentUser: User | null;
 }
 
-export const MaterialCard = React.memo(({ material, isSaved, isUpvoted, onClick, onUpvote, onSave }: MaterialCardProps) => {
+export const MaterialCard = React.memo(({ material, isSaved, isUpvoted, onClick, onUpvote, onSave, currentUser }: MaterialCardProps) => {
+    const { handleShare } = useShare();
+
+    // Use material data directly for display
+    const avgRating = material.rating || 0;
+    const ratingCount = material.ratingCount || 0;
+
     return (
         <div
             onClick={() => onClick(material)}
@@ -78,8 +86,21 @@ export const MaterialCard = React.memo(({ material, isSaved, isUpvoted, onClick,
                 </div>
 
                 {/* Stats and Actions */}
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between mt-4 border-t border-gray-100 dark:border-white/5 pt-4">
                     <div className="flex items-center gap-4 text-sm text-gray-500">
+                        <div className="flex items-center gap-1">
+                            <div className="flex">
+                                {[1, 2, 3, 4, 5].map((star) => (
+                                    <Star
+                                        key={star}
+                                        size={14}
+                                        className={`${Math.round(avgRating) >= star ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300 dark:text-gray-600'
+                                            }`}
+                                    />
+                                ))}
+                            </div>
+                            <span className="text-xs ml-1">({ratingCount})</span>
+                        </div>
                         <div className="flex items-center gap-1 tooltip" data-tooltip="Views">
                             <Eye size={16} />
                             <span>{material.views}</span>
@@ -93,7 +114,10 @@ export const MaterialCard = React.memo(({ material, isSaved, isUpvoted, onClick,
                     <div className="flex items-center gap-2">
                         {/* Share Button */}
                         <button
-                            onClick={(e) => { e.stopPropagation(); }}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                handleShare(material.title, material.description, `${window.location.origin}/material/${material.id}`);
+                            }}
                             className="p-2 hover:bg-gray-100 dark:hover:bg-white/10 rounded-lg text-gray-400 hover:text-primary-600 transition-all hover:scale-110 tooltip"
                             data-tooltip="Share"
                             aria-label="Share"
@@ -117,11 +141,10 @@ export const MaterialCard = React.memo(({ material, isSaved, isUpvoted, onClick,
                     </div>
                 </div>
 
-
                 {/* Hover Indicator */}
                 <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-primary-600 to-secondary-500 transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left rounded-b-2xl"></div>
-            </div>
-        </div>
+            </div >
+        </div >
     );
 });
 

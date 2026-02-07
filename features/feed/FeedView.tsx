@@ -5,7 +5,7 @@ import { Button } from '../../components/Button';
 import { MaterialCard } from '../../components/MaterialCard';
 import { Language, TRANSLATIONS } from '../../constants/translations';
 import { performAISearch } from '../../services/geminiService';
-import { Material, Request } from '../../types';
+import { Material, Question, User } from '../../types';
 
 interface FeedViewProps {
     materials: Material[];
@@ -15,14 +15,15 @@ interface FeedViewProps {
     onUpvote: (id: string, e: React.MouseEvent) => void;
     onSave: (id: string, e: React.MouseEvent) => void;
     setView: (view: string) => void;
-    requests: Request[];
-    onSelectRequest: (request: Request) => void;
+    requests: Question[];
+    onSelectRequest: (request: Question) => void;
     onPostRequest: () => void;
     userUniversity: string;
     lang: Language;
+    currentUser: User | null;
 }
 
-export const FeedView = ({ materials, savedMaterialIds, hasUpvoted, onMaterialClick, onUpvote, onSave, setView, requests, onSelectRequest, onPostRequest, userUniversity, lang }: FeedViewProps) => {
+export const FeedView = ({ materials, savedMaterialIds, hasUpvoted, onMaterialClick, onUpvote, onSave, setView, requests, onSelectRequest, onPostRequest, userUniversity, lang, currentUser }: FeedViewProps) => {
     const [feedType, setFeedType] = useState<'global' | 'university'>('global');
     const [searchQuery, setSearchQuery] = useState('');
     const [aiAnswer, setAiAnswer] = useState<{ text: string, sources: any[] } | null>(null);
@@ -238,6 +239,7 @@ export const FeedView = ({ materials, savedMaterialIds, hasUpvoted, onMaterialCl
                                 onClick={onMaterialClick}
                                 onUpvote={onUpvote}
                                 onSave={onSave}
+                                currentUser={currentUser}
                             />
                         ))}
                         {displayedMaterials.length === 0 && (
@@ -256,7 +258,7 @@ export const FeedView = ({ materials, savedMaterialIds, hasUpvoted, onMaterialCl
                             <button onClick={() => setView('requests')} className="text-xs text-[#0052FF] hover:underline">{t.feed.viewAll}</button>
                         </div>
                         <div className="space-y-3 mb-4">
-                            {requests.slice(0, 3).map((req: Request) => (
+                            {requests.slice(0, 3).map((req: Question) => (
                                 <div
                                     key={req.id}
                                     onClick={() => onSelectRequest(req)}
@@ -265,7 +267,7 @@ export const FeedView = ({ materials, savedMaterialIds, hasUpvoted, onMaterialCl
                                     <div className="text-xs font-bold text-[#0052FF] mb-1 uppercase">{req.subject}</div>
                                     <div className="text-sm font-medium text-gray-900 dark:text-white line-clamp-2 mb-2">{req.title}</div>
                                     <div className="flex justify-between items-center text-xs text-gray-500">
-                                        <span>{req.responses.length} {t.qa.responses}</span>
+                                        <span>{req.answerCount} {t.qa.responses}</span>
                                         <span className="font-bold text-[#FF8A00]">{req.bounty} pts</span>
                                     </div>
                                 </div>

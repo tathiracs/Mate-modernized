@@ -6,6 +6,7 @@ import {
     Crown,
     Edit3,
     Flame,
+    HelpCircle,
     MessageSquare,
     Settings,
     Share2,
@@ -13,9 +14,10 @@ import {
     TrendingUp,
     Trophy
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Language, TRANSLATIONS } from '../../constants/translations';
+import { useShare } from '../../hooks/useShare';
 import { User } from '../../types';
 import { getRankInfo } from '../../utils/rankUtils';
 
@@ -28,33 +30,36 @@ interface ProfileViewProps {
 
 export const ProfileView = ({ currentUser, userKarma, onShowYearReview, lang }: ProfileViewProps) => {
     const t = TRANSLATIONS[lang];
-    const rankInfo = getRankInfo(userKarma);
+    const rankInfo = getRankInfo(currentUser.karma);
+    const { handleShare } = useShare();
     const [activeTab, setActiveTab] = useState<'overview' | 'activity' | 'achievements' | 'referrals'>('overview');
 
-    // Mock data for enhanced profile
-    const stats = {
-        uploads: 12,
-        helpfulAnswers: 45,
-        studyStreak: 7,
-        totalViews: 2340,
-        followers: 89,
-        following: 34
-    };
+    const [stats, setStats] = useState(currentUser.stats || {
+        uploads: 0,
+        requestsPosted: 0,
+        studyStreak: 0,
+        totalViews: 0,
+        followers: 0,
+        following: 0
+    });
 
-    const recentActivity = [
-        { type: 'upload', title: 'Advanced Calculus Notes', time: '2 hours ago', karma: 150 },
-        { type: 'answer', title: 'Helped with Quantum Physics question', time: '5 hours ago', karma: 100 },
-        { type: 'upvote', title: 'Received 10 upvotes on Chemistry notes', time: '1 day ago', karma: 200 }
-    ];
+    const [recentActivity, setRecentActivity] = useState(currentUser.recentActivity || []);
+    const [achievements, setAchievements] = useState(currentUser.achievements || []);
 
-    const achievements = [
-        { id: 1, name: 'First Upload', description: 'Uploaded your first material', icon: '🎯', unlocked: true },
-        { id: 2, name: 'Helper', description: 'Answered 10 questions', icon: '🤝', unlocked: true },
-        { id: 3, name: 'Popular', description: 'Got 100 upvotes', icon: '⭐', unlocked: true },
-        { id: 4, name: 'Streak Master', description: '7 day study streak', icon: '🔥', unlocked: true },
-        { id: 5, name: 'Top Contributor', description: 'Be in top 10 leaderboard', icon: '👑', unlocked: false },
-        { id: 6, name: 'Mentor', description: 'Help 100 students', icon: '🎓', unlocked: false }
-    ];
+    useEffect(() => {
+        const loadEnhancedProfile = async () => {
+            // Import dynamically to avoid circular dependencies if any
+            const { getEnhancedUserProfile } = await import('../../services/userService');
+            const enhanced = await getEnhancedUserProfile(currentUser.id);
+            if (enhanced) {
+                if (enhanced.stats) setStats(enhanced.stats);
+                if (enhanced.recentActivity) setRecentActivity(enhanced.recentActivity);
+                if (enhanced.achievements) setAchievements(enhanced.achievements);
+            }
+        };
+
+        loadEnhancedProfile();
+    }, [currentUser.id]);
 
     return (
         <div className="p-6 md:p-10 max-w-6xl mx-auto animate-fade-in">
@@ -110,18 +115,9 @@ export const ProfileView = ({ currentUser, userKarma, onShowYearReview, lang }: 
                                 ))}
                             </div>
 
-                            {/* Stats Row */}
                             <div className="flex flex-wrap gap-6 justify-center md:justify-start text-sm">
                                 <div className="text-center">
-                                    <div className="font-bold text-xl text-gray-900 dark:text-white">{stats.followers}</div>
-                                    <div className="text-gray-500">Followers</div>
-                                </div>
-                                <div className="text-center">
-                                    <div className="font-bold text-xl text-gray-900 dark:text-white">{stats.following}</div>
-                                    <div className="text-gray-500">Following</div>
-                                </div>
-                                <div className="text-center">
-                                    <div className="font-bold text-xl text-[#FF8A00]">{userKarma.toLocaleString()}</div>
+                                    <div className="font-bold text-xl text-[#FF8A00]">{currentUser.karma.toLocaleString()}</div>
                                     <div className="text-gray-500">Karma</div>
                                 </div>
                             </div>
@@ -133,7 +129,7 @@ export const ProfileView = ({ currentUser, userKarma, onShowYearReview, lang }: 
                                 <Calendar size={18} className="mr-2" /> {t.profile.yearReview}
                             </Button>
                             <div className="flex gap-2">
-                                <Button variant="ghost" className="flex-1">
+                                <Button variant="ghost" className="flex-1" onClick={() => handleShare(`${currentUser.name}'s Profile`, `Check out ${currentUser.name} on Mate!`, window.location.href)}>
                                     <Share2 size={18} className="mr-2" /> Share
                                 </Button>
                                 <Button variant="ghost">
@@ -218,8 +214,8 @@ export const ProfileView = ({ currentUser, userKarma, onShowYearReview, lang }: 
                             </div>
                             <TrendingUp size={20} className="text-green-500" />
                         </div>
-                        <h3 className="text-3xl font-black text-gray-900 dark:text-white mb-1">{stats.helpfulAnswers}</h3>
-                        <p className="text-sm text-gray-500 font-medium">Helpful Answers</p>
+                        <h3 className="text-3xl font-black text-gray-900 dark:text-white mb-1">{stats.requestsPosted}</h3>
+                        <p className="text-sm text-gray-500 font-medium">Requests Posted</p>
                     </div>
 
                     <div className="bg-white dark:bg-[#111] rounded-2xl p-6 border border-gray-200 dark:border-white/5 hover:border-[#FF8A00]/30 transition-all hover:-translate-y-1 hover:shadow-lg group">
@@ -247,7 +243,7 @@ export const ProfileView = ({ currentUser, userKarma, onShowYearReview, lang }: 
                                         <span className="bg-[#0052FF]/10 text-[#0052FF] text-xs px-2 py-0.5 rounded-md border border-[#0052FF]/20">Pro Level</span>
                                     </h3>
                                     <p className="text-gray-500 font-medium">
-                                        <span className="text-[#0052FF] font-bold">{rankInfo.nextRank.threshold - userKarma} points</span> needed to reach <span className={`font-bold ${rankInfo.nextRank.color?.replace('text-', 'text-')}`}>{rankInfo.nextRank.name}</span>
+                                        <span className="text-[#0052FF] font-bold">{rankInfo.nextRank.threshold - currentUser.karma} points</span> needed to reach <span className={`font-bold ${rankInfo.nextRank.color?.replace('text-', 'text-')}`}>{rankInfo.nextRank.name}</span>
                                     </p>
                                 </div>
                                 <div className={`px-5 py-3 rounded-2xl ${rankInfo.currentRank.color} bg-white dark:bg-black/40 font-black text-xl shadow-lg border border-white/10`}>
@@ -266,7 +262,7 @@ export const ProfileView = ({ currentUser, userKarma, onShowYearReview, lang }: 
 
                             <div className="flex justify-between text-xs text-gray-500 font-bold uppercase tracking-wider">
                                 <span>Current: {rankInfo.currentRank.threshold} pts</span>
-                                <span className="text-[#0052FF]">{userKarma} pts</span>
+                                <span className="text-[#0052FF]">{currentUser.karma} pts</span>
                                 <span>Next: {rankInfo.nextRank.threshold} pts</span>
                             </div>
                         </div>
@@ -277,16 +273,20 @@ export const ProfileView = ({ currentUser, userKarma, onShowYearReview, lang }: 
             {activeTab === 'activity' && (
                 <div className="space-y-4 animate-fade-in-up">
                     {recentActivity.map((activity, idx) => (
-                        <div key={idx} className="bg-white dark:bg-[#111] rounded-2xl p-5 border border-gray-200 dark:border-white/5 hover:border-[#0052FF]/30 transition-all hover:bg-gray-50 dark:hover:bg-white/5 cursor-default">
+                        <div key={activity.id || idx} className="bg-white dark:bg-[#111] rounded-2xl p-5 border border-gray-200 dark:border-white/5 hover:border-[#0052FF]/30 transition-all hover:bg-gray-50 dark:hover:bg-white/5 cursor-default">
                             <div className="flex items-start gap-4">
-                                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${activity.type === 'upload' ? 'bg-[#0052FF]/10 text-[#0052FF]' : activity.type === 'answer' ? 'bg-[#00FF85]/10 text-[#00CC6A] dark:text-[#00FF85]' : 'bg-[#FF8A00]/10 text-[#FF8A00]'}`}>
+                                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${activity.type === 'upload' ? 'bg-[#0052FF]/10 text-[#0052FF]' : activity.type === 'answer' ? 'bg-[#00FF85]/10 text-[#00CC6A] dark:text-[#00FF85]' : activity.type === 'question' ? 'bg-[#FF5555]/10 text-[#FF5555]' : 'bg-[#FF8A00]/10 text-[#FF8A00]'}`}>
                                     {activity.type === 'upload' && <BookOpen size={22} />}
                                     {activity.type === 'answer' && <MessageSquare size={22} />}
+                                    {activity.type === 'question' && <HelpCircle size={22} />}
                                     {activity.type === 'upvote' && <Star size={22} />}
                                 </div>
                                 <div className="flex-1 pt-1">
                                     <h4 className="font-bold text-gray-900 dark:text-white mb-1 text-lg">{activity.title}</h4>
                                     <p className="text-sm text-gray-500 font-medium">{activity.time}</p>
+                                    {(activity as any).details && (
+                                        <p className="text-sm text-gray-500 mt-1 line-clamp-2">{(activity as any).details}</p>
+                                    )}
                                 </div>
                                 <div className="text-right pt-1">
                                     <div className="font-black text-[#00FF85] text-lg">+{activity.karma}</div>
@@ -342,17 +342,17 @@ export const ProfileView = ({ currentUser, userKarma, onShowYearReview, lang }: 
                             <div className="flex items-center justify-between mb-8">
                                 <div>
                                     <h3 className="text-2xl font-bold mb-2">Gold Theme Unlocking...</h3>
-                                    <p className="text-gray-400">2 friends joined! Just 3 more for Gold Status.</p>
+                                    <p className="text-gray-400">{currentUser.referralCount || 0} friends joined! Just {Math.max(0, 5 - (currentUser.referralCount || 0))} more for Gold Status.</p>
                                 </div>
                                 <div className="text-right">
-                                    <div className="text-4xl font-black text-[#FFD700]">2<span className="text-2xl text-gray-500">/5</span></div>
+                                    <div className="text-4xl font-black text-[#FFD700]">{currentUser.referralCount || 0}<span className="text-2xl text-gray-500">/5</span></div>
                                     <div className="text-xs uppercase tracking-widest font-bold text-[#FFD700]">Referrals</div>
                                 </div>
                             </div>
 
                             {/* Progress Bar */}
                             <div className="w-full h-6 bg-white/10 rounded-full overflow-hidden mb-8 backdrop-blur-sm border border-white/5">
-                                <div className="h-full bg-gradient-to-r from-[#0052FF] via-[#00C6FF] to-[#FFD700] w-2/5 relative">
+                                <div className="h-full bg-gradient-to-r from-[#0052FF] via-[#00C6FF] to-[#FFD700] relative" style={{ width: `${Math.min(((currentUser.referralCount || 0) / 5) * 100, 100)}%` }}>
                                     <div className="absolute top-0 right-0 bottom-0 w-1 bg-white shadow-[0_0_10px_rgba(255,255,255,0.8)]"></div>
                                 </div>
                             </div>

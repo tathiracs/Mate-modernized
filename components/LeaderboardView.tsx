@@ -1,38 +1,65 @@
-
 import { ArrowDownRight, ArrowUpRight, Globe, School, Star, Trophy, Users } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { getTopUniversities, getTopUsers } from '../services/userService';
+import { User } from '../types';
+import { getRankInfo } from '../utils/rankUtils';
 
 interface LeaderboardViewProps {
   currentUserUniversity: string;
 }
 
-const MOCK_LEADERS = [
-  { id: '1', name: 'Alex Chen', university: 'Stanford University', karma: 15420, badge: 'The Wizard', rank: 1 },
-  { id: '2', name: 'Sarah Miller', university: 'MIT', karma: 14200, badge: 'Quiz Master', rank: 2 },
-  { id: '3', name: 'James Johnson', university: 'Stanford University', karma: 12150, badge: 'Note Ninja', rank: 3 },
-  { id: '4', name: 'Emily Zhang', university: 'Harvard', karma: 9800, badge: 'Scholar', rank: 4 },
-  { id: '5', name: 'Michael Brown', university: 'Stanford University', karma: 8500, badge: 'Helper', rank: 5 },
-  { id: '6', name: 'David Lee', university: 'MIT', karma: 7200, badge: 'Rookie', rank: 6 },
-];
-
-const MOCK_UNIVERSITIES = [
-  { id: 'u1', name: 'University of Moratuwa', score: 45200, trend: 15, color: 'from-[#7a0019] to-[#b30024]', students: 1240 },
-  { id: 'u2', name: 'University of Colombo', score: 41500, trend: 8, color: 'from-[#4b0082] to-[#7b68ee]', students: 980 },
-  { id: 'u3', name: 'Stanford University', score: 38900, trend: -2, color: 'from-[#8c1515] to-[#b83a3a]', students: 3100 },
-  { id: 'u4', name: 'MIT', score: 36000, trend: 5, color: 'from-[#a31f34] to-[#d6334a]', students: 2800 },
-  { id: 'u5', name: 'Harvard', score: 32400, trend: 1, color: 'from-[#A51C30] to-[#ed1b34]', students: 3050 },
-];
-
-// ... (imports remain the same)
-// ... (interfaces and mock data remain the same)
+interface UniversityRanking {
+  name: string;
+  score: number;
+  students: number;
+  trend?: number;
+  color?: string;
+}
 
 export const LeaderboardView: React.FC<LeaderboardViewProps> = ({ currentUserUniversity }) => {
   const [filter, setFilter] = useState<'global' | 'university' | 'uni_wars'>('global');
+  const [leaders, setLeaders] = useState<User[]>([]);
+  const [universities, setUniversities] = useState<UniversityRanking[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const displayedLeaders = filter === 'university'
-    ? MOCK_LEADERS.filter(l => l.university === currentUserUniversity).sort((a, b) => b.karma - a.karma)
-    : MOCK_LEADERS;
+  // Fetch leaderboard data
+  useEffect(() => {
+    const fetchLeaderboardData = async () => {
+      setIsLoading(true);
+      try {
+        if (filter === 'uni_wars') {
+          const uniData = await getTopUniversities();
+          // Add colors for universities
+          const colors = [
+            'from-[#7a0019] to-[#b30024]',
+            'from-[#4b0082] to-[#7b68ee]',
+            'from-[#8c1515] to-[#b83a3a]',
+            'from-[#a31f34] to-[#d6334a]',
+            'from-[#A51C30] to-[#ed1b34]',
+            'from-[#0052FF] to-[#00C6FF]',
+            'from-[#00FF85] to-[#00CC6A]',
+            'from-[#FF8A00] to-[#FFD700]',
+          ];
+          setUniversities(uniData.map((uni, i) => ({
+            ...uni,
+            color: colors[i % colors.length],
+            trend: Math.floor(Math.random() * 20) - 5 // Mock trend for now
+          })));
+        } else {
+          const userData = await getTopUsers(20, filter === 'university' ? currentUserUniversity : undefined);
+          setLeaders(userData);
+        }
+      } catch (error) {
+        console.error('Error fetching leaderboard data:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
 
+    fetchLeaderboardData();
+  }, [filter, currentUserUniversity]);
+
+  const displayedLeaders = leaders;
   const topThree = displayedLeaders.slice(0, 3);
   const rest = displayedLeaders.slice(3);
 
@@ -62,8 +89,8 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({ currentUserUni
         </div>
 
         <div className="grid gap-5">
-          {MOCK_UNIVERSITIES.map((uni, index) => (
-            <div key={uni.id} className="relative overflow-hidden bg-white/60 dark:bg-[#111]/60 backdrop-blur-sm border border-gray-200 dark:border-white/5 rounded-3xl p-6 flex items-center transition-all hover:scale-[1.02] hover:shadow-xl hover:border-[#FF8A00]/20 group">
+          {universities.map((uni, index) => (
+            <div key={uni.name} className="relative overflow-hidden bg-white/60 dark:bg-[#111]/60 backdrop-blur-sm border border-gray-200 dark:border-white/5 rounded-3xl p-6 flex items-center transition-all hover:scale-[1.02] hover:shadow-xl hover:border-[#FF8A00]/20 group">
               {/* Rank */}
               <div className={`w-14 text-3xl font-black italic ${index === 0 ? 'text-[#FFD700]' : index === 1 ? 'text-gray-400' : index === 2 ? 'text-[#CD7F32]' : 'text-gray-200 dark:text-gray-800'}`}>#{index + 1}</div>
 
@@ -187,7 +214,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({ currentUserUni
 
               <div className="mt-auto flex flex-col items-center gap-2 w-full px-4">
                 <div className="text-xl font-black text-[#FFD700] drop-shadow-sm">{topThree[0].karma.toLocaleString()} pts</div>
-                <span className="w-full text-center px-3 py-1.5 bg-gradient-to-r from-[#FFD700] to-[#FFA500] text-white text-xs font-bold rounded-xl shadow-lg shadow-orange-500/20">{topThree[0].badge}</span>
+                <span className="w-full text-center px-3 py-1.5 bg-gradient-to-r from-[#FFD700] to-[#FFA500] text-white text-xs font-bold rounded-xl shadow-lg shadow-orange-500/20">{topThree[0].badges && topThree[0].badges.length > 0 ? topThree[0].badges[0] : getRankInfo(topThree[0].karma).currentRank.name}</span>
               </div>
             </div>
           </div>
@@ -229,7 +256,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({ currentUserUni
                 <div className="text-xs text-gray-500 flex items-center gap-2">
                   <span>{user.university}</span>
                   <span className="w-1 h-1 rounded-full bg-gray-300"></span>
-                  <span className="text-[#0052FF] font-medium">{user.badge}</span>
+                  <span className="text-[#0052FF] font-medium">{user.badges && user.badges.length > 0 ? user.badges[0] : getRankInfo(user.karma).currentRank.name}</span>
                 </div>
               </div>
             </div>

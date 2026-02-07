@@ -5,20 +5,23 @@ import { LoginView, RegisterView } from './components/Auth';
 import { KarmaToast } from './components/KarmaToast';
 import { LeaderboardView } from './components/LeaderboardView';
 import { LogoutConfirmModal } from './components/LogoutConfirmModal';
+import { QuestionPostModal } from './components/QuestionPostModal';
 import { Sidebar } from './components/Sidebar';
-import { initialRequestsData, mockGroups, POINT_SYSTEM } from './constants';
+import { YearReviewStats } from './components/YearInReview';
+import { mockGroups, POINT_SYSTEM } from './constants';
 import { SetupProfileView } from './features/auth/SetupProfileView';
 import { FeedView } from './features/feed';
-import { GroupsView } from './features/groups';
 import { MaterialDetailView } from './features/materialDetail';
 import { ProfileView } from './features/profile';
 import { RequestsView } from './features/requests';
+import { ToolsView } from './features/tools/ToolsView';
 import { UploadView } from './features/upload';
 import { useKarma, useLanguage, useTheme } from './hooks';
 import { auth } from './services/firebase';
-import { subscribeToMaterials } from './services/materialService';
-import { getUserProfile } from './services/userService';
-import { Group, Material, User } from './types';
+import { subscribeToMaterials, upvoteMaterial } from './services/materialService';
+import { subscribeToQuestions } from './services/questionService';
+import { getUserProfile, getYearReviewStats } from './services/userService';
+import { Group, Material, Question, User } from './types';
 import { getRankInfo } from './utils';
 
 // Lazy load heavy components
@@ -40,7 +43,7 @@ const App = () => {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [materials, setMaterials] = useState<Material[]>([]);
-    const [requests, setRequests] = useState(initialRequestsData);
+    const [questions, setQuestions] = useState<Question[]>([]);
     const [groups, setGroups] = useState<Group[]>(mockGroups);
     const [savedMaterialIds, setSavedMaterialIds] = useState<Set<string>>(new Set());
     const [hasUpvoted, setHasUpvoted] = useState<Record<string, boolean>>({});
@@ -53,20 +56,48 @@ const App = () => {
     const [showYearReview, setShowYearReview] = useState(false);
     const [showStudyTimer, setShowStudyTimer] = useState(false);
     const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+    const [showQuestionModal, setShowQuestionModal] = useState(false);
 
     // Study session tracking
     const [studySessions, setStudySessions] = useState<any[]>([]);
     const [todayStudyTime, setTodayStudyTime] = useState(0);
 
-    const rankInfo = getRankInfo(userKarma);
+    const [yearReviewStats, setYearReviewStats] = useState<YearReviewStats | undefined>(undefined);
 
-    const handleUpvote = (id: string, e: React.MouseEvent) => {
+    const rankInfo = getRankInfo(userProfile?.karma || 0);
+
+    useEffect(() => {
+        if (showYearReview && userProfile) {
+            getYearReviewStats(userProfile.id, userProfile.karma).then(setYearReviewStats);
+        }
+    }, [showYearReview, userProfile]);
+
+    const handleUpvote = async (id: string, e: React.MouseEvent) => {
         e.stopPropagation();
-        if (hasUpvoted[id]) return;
+        if (hasUpvoted[id] || !userProfile) return;
 
-        setHasUpvoted(prev => ({ ...prev, [id]: true }));
-        setMaterials(prev => prev.map(m => m.id === id ? { ...m, upvotes: m.upvotes + 1 } : m));
-        addNotification("Upvoted Content", POINT_SYSTEM.UPVOTE_GIVEN);
+        try {
+            // Optimistically update UI
+            setHasUpvoted(prev => ({ ...prev, [id]: true }));
+            setMaterials(prev => prev.map(m => m.id === id ? { ...m, upvotes: m.upvotes + 1 } : m));
+
+            // Update Firestore and award karma
+            await upvoteMaterial(id, userProfile.id);
+
+            // Show notification
+            addNotification("Upvoted Content", POINT_SYSTEM.UPVOTE_GIVEN);
+
+            // Refresh user profile to get updated karma
+            const updatedProfile = await getUserProfile(userProfile.id);
+            if (updatedProfile) {
+                setUserProfile(updatedProfile);
+            }
+        } catch (error) {
+            console.error("Error upvoting:", error);
+            // Revert optimistic update on error
+            setHasUpvoted(prev => ({ ...prev, [id]: false }));
+            setMaterials(prev => prev.map(m => m.id === id ? { ...m, upvotes: m.upvotes - 1 } : m));
+        }
     };
 
     const handleSave = (id: string, e: React.MouseEvent) => {
@@ -110,10 +141,18 @@ const App = () => {
         return () => unsubscribe();
     }, [view]);
 
-    // Subscrbe to materials feed
+    // Subscribe to materials feed
     useEffect(() => {
         const unsubscribe = subscribeToMaterials((newMaterials) => {
             setMaterials(newMaterials);
+        });
+        return () => unsubscribe();
+    }, []);
+
+    // Subscribe to questions
+    useEffect(() => {
+        const unsubscribe = subscribeToQuestions((newQuestions) => {
+            setQuestions(newQuestions);
         });
         return () => unsubscribe();
     }, []);
@@ -129,7 +168,33 @@ const App = () => {
     };
 
     const handlePostRequest = () => {
-        setView('requests');
+        setShowQuestionModal(true);
+    };
+
+    const handleQuestionSubmit = async (data: {
+        title: string;
+        subject: string;
+        description: string;
+        bounty: number;
+        type: 'material' | 'question';
+    }) => {
+        if (!userProfile) return;
+
+        try {
+            const { postQuestion } = await import('./services/questionService');
+            await postQuestion(
+                data.title,
+                data.subject,
+                data.description,
+                data.bounty,
+                data.type,
+                userProfile
+            );
+            addNotification('Question Posted!', 0);
+            setShowQuestionModal(false);
+        } catch (error) {
+            console.error('Error posting question:', error);
+        }
     };
 
     const handleCreateGroup = (groupData: { name: string; description: string; isPrivate: boolean; themeColor: string }) => {
@@ -159,7 +224,7 @@ const App = () => {
         }
         // Reset all user-specific state to initial values
         setMaterials([]);
-        setRequests(initialRequestsData);
+        setQuestions([]);
         setGroups(mockGroups);
         setSavedMaterialIds(new Set());
         setHasUpvoted({});
@@ -197,7 +262,7 @@ const App = () => {
                 setView={setView}
                 theme={theme}
                 toggleTheme={toggleTheme}
-                userKarma={userKarma}
+                userKarma={userProfile?.karma || 0}
                 rankInfo={rankInfo}
                 lang={lang}
                 setLang={setLang}
@@ -220,11 +285,12 @@ const App = () => {
                         onUpvote={handleUpvote}
                         onSave={handleSave}
                         setView={setView}
-                        requests={requests}
+                        requests={questions}
                         onSelectRequest={() => { }}
                         onPostRequest={handlePostRequest}
                         userUniversity={userProfile?.university || ''}
                         lang={lang}
+                        currentUser={userProfile}
                     />
                 )}
 
@@ -242,19 +308,14 @@ const App = () => {
                     <LeaderboardView currentUserUniversity={userProfile?.university || ''} />
                 )}
 
-                {view === 'groups' && (
-                    <GroupsView
-                        groups={groups}
-                        currentUser={userProfile!} // Fallback to mock for types if needed, but should be profile
-                        lang={lang}
-                        onCreateGroup={handleCreateGroup}
-                    />
+                {view === 'tools' && (
+                    <ToolsView />
                 )}
 
                 {view === 'profile' && (
                     <ProfileView
                         currentUser={userProfile!}
-                        userKarma={userKarma}
+                        userKarma={userProfile?.karma || 0}
                         onShowYearReview={() => setShowYearReview(true)}
                         lang={lang}
                     />
@@ -262,9 +323,10 @@ const App = () => {
 
                 {view === 'requests' && (
                     <RequestsView
-                        requests={requests}
+                        requests={questions}
                         onPostRequest={handlePostRequest}
                         lang={lang}
+                        currentUser={userProfile!}
                     />
                 )}
 
@@ -288,6 +350,7 @@ const App = () => {
                     onShowStudyBuddy={() => setShowStudyBuddy(true)}
                     onShowFlashcards={() => setShowFlashcards(true)}
                     onShowConceptMap={() => setShowConceptMap(true)}
+                    currentUser={userProfile}
                 />
             )}
 
@@ -320,6 +383,7 @@ const App = () => {
                 <YearInReview
                     username={userProfile?.name || 'Scholar'}
                     onClose={() => setShowYearReview(false)}
+                    stats={yearReviewStats}
                 />
             )}
 
@@ -344,6 +408,14 @@ const App = () => {
                 <div className="absolute -top-1 -right-1 w-3 h-3 bg-[#10B981] rounded-full animate-ping"></div>
             </button>
 
+            {/* Question Post Modal */}
+            {showQuestionModal && userProfile && (
+                <QuestionPostModal
+                    onClose={() => setShowQuestionModal(false)}
+                    onSubmit={handleQuestionSubmit}
+                    currentUser={userProfile}
+                />
+            )}
         </div>
     );
 };

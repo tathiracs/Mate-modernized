@@ -27,21 +27,12 @@ export const TRANSLATIONS = {
       hallOfFame: "Hall of Fame",
       aiSearch: "AI Search"
     },
-    groups: {
-      title: "Study Groups",
-      subtitle: "Collaborate with friends and share private notes.",
-      create: "Create Group",
-      newGroup: "New Group",
-      startCircle: "Start a new study circle",
-      members: "Members",
-      private: "Private Group",
-      public: "Public Group",
-      invite: "Invite Friends",
-      shareMaterial: "Share Material",
-      groupMaterials: "Group Materials",
-      noMaterials: "No materials yet",
-      beFirst: "Be the first to share notes with this group.",
-      chat: "Discussion"
+    tools: {
+      title: "Offline Tools",
+      subtitle: "Useful utilities that run 100% offline.",
+      imageToPdf: "Image to PDF",
+      textToPdf: "Text to PDF",
+      back: "Back to Tools"
     },
     qa: {
       title: "Q&A Board",
@@ -107,21 +98,12 @@ export const TRANSLATIONS = {
       hallOfFame: "කීර්තිමත් ශාලාව",
       aiSearch: "AI සෙවුම"
     },
-    groups: {
-      title: "කණ්ඩායම්",
-      subtitle: "මිතුරන් සමඟ එකතු වී පාඩම් කරන්න.",
-      create: "කණ්ඩායමක් සාදන්න",
-      newGroup: "නව කණ්ඩායමක්",
-      startCircle: "නව අධ්‍යයන කවයක් අරඹන්න",
-      members: "සාමාජිකයින්",
-      private: "පෞද්ගලික",
-      public: "පොදු",
-      invite: "මිතුරන්ට ඇරයුම් කරන්න",
-      shareMaterial: "සටහන් බෙදාගන්න",
-      groupMaterials: "කණ්ඩායම් සටහන්",
-      noMaterials: "තවම සටහන් නැත",
-      beFirst: "මෙම කණ්ඩායම සමඟ මුලින්ම සටහන් බෙදාගන්න.",
-      chat: "සාකච්ඡා"
+    tools: {
+      title: "මෙවලම්",
+      subtitle: "අන්තර්ජාලය නොමැතිව භාවිතා කළ හැක.",
+      imageToPdf: "රූප PDF බවට",
+      textToPdf: "පෙළ PDF බවට",
+      back: "ආපසු"
     },
     qa: {
       title: "ප්‍රශ්න පුවරුව",

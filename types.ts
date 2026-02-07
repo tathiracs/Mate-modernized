@@ -10,6 +10,34 @@ export interface User {
   unlockedFeatures?: string[];
   university: string;
   joinedAt?: string;
+
+  // Profile Stats
+  stats?: {
+    uploads: number;
+    requestsPosted: number;
+    studyStreak: number;
+    totalViews: number;
+    followers: number;
+    following: number;
+  };
+
+  // Recent Activity
+  recentActivity?: {
+    id: string;
+    type: 'upload' | 'answer' | 'upvote' | 'question';
+    title: string;
+    time: string;
+    karma: number;
+  }[];
+
+  // Achievements
+  achievements?: {
+    id: number;
+    name: string;
+    description: string;
+    icon: string;
+    unlocked: boolean;
+  }[];
 }
 
 export interface Comment {
@@ -43,6 +71,7 @@ export interface Material {
   author?: User; // Optional for UI backward compatibility during refactor
 
   upvotes: number;
+  upvotedBy?: string[]; // Array of user IDs who upvoted
   downloadUrl: string; // In a real app, this is a Firebase Storage URL
   storagePath: string; // For deletion
   fileType: 'pdf' | 'docx' | 'txt' | 'jpg' | 'png';
@@ -52,13 +81,58 @@ export interface Material {
   groupId?: string; // Optional: If belongs to a group
   views?: number; // Number of times viewed
   downloads?: number; // Number of times downloaded
+  rating?: number; // Average rating (0-5)
+  ratingCount?: number; // Number of ratings
 }
 
+export interface Answer {
+  id: string;
+  content: string;
+  type: 'text' | 'file';
+  fileUrl?: string;
+
+  // Denormalized Author Data
+  authorId: string;
+  authorName: string;
+  authorRole: 'student' | 'verified_student' | 'moderator';
+
+  upvotes: number;
+  isAccepted: boolean;
+  createdAt: string;
+}
+
+export interface Question {
+  id: string;
+  title: string;
+  subject: string;
+  description: string;
+  bounty: number; // Karma points offered
+
+  // Denormalized Author Data
+  authorId: string;
+  authorName: string;
+  authorUniversity: string;
+  authorRole: 'student' | 'verified_student' | 'moderator';
+
+  status: 'open' | 'fulfilled';
+  type: 'material' | 'question';
+
+  answerCount: number;
+  views: number;
+
+  createdAt: string;
+  updatedAt: string;
+
+  // For UI - populated from subcollection
+  answers?: Answer[];
+}
+
+// Keep old interfaces for backward compatibility
 export interface RequestResponse {
   id: string;
   authorName: string;
   authorRole: 'student' | 'verified_student';
-  content: string; // text answer or "Uploaded: [filename]"
+  content: string;
   type: 'text' | 'file';
   upvotes: number;
   timestamp: string;
@@ -68,7 +142,7 @@ export interface Request {
   id: string;
   title: string;
   subject: string;
-  bounty: number; // Karma points offered
+  bounty: number;
   requesterName: string;
   status: 'open' | 'fulfilled';
   type: 'material' | 'question';

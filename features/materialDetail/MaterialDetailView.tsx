@@ -1,6 +1,8 @@
-import { ArrowRight, Network, Sparkles, Zap } from 'lucide-react';
+import { ArrowRight, Download, Network, Sparkles, Star, Zap } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
-import { Material } from '../../types';
+import { downloadMaterial, getUserRating, incrementViewCount, rateMaterial } from '../../services/materialService';
+import { Material, User } from '../../types';
 
 interface MaterialDetailViewProps {
     material: Material;
@@ -8,9 +10,61 @@ interface MaterialDetailViewProps {
     onShowStudyBuddy: () => void;
     onShowFlashcards: () => void;
     onShowConceptMap: () => void;
+    currentUser: User | null;
 }
 
-export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShowFlashcards, onShowConceptMap }: MaterialDetailViewProps) => {
+export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShowFlashcards, onShowConceptMap, currentUser }: MaterialDetailViewProps) => {
+    const [isDownloading, setIsDownloading] = useState(false);
+    const [downloadError, setDownloadError] = useState<string | null>(null);
+    const hasIncrementedView = useRef(false);
+
+    const [userRating, setUserRating] = useState<number | null>(null);
+
+    // Increment view count when material is opened (only once)
+    useEffect(() => {
+        // Prevent double counting in React Strict Mode
+        if (!hasIncrementedView.current) {
+            hasIncrementedView.current = true;
+            incrementViewCount(material.id);
+        }
+    }, [material.id]);
+
+    useEffect(() => {
+        if (currentUser) {
+            getUserRating(material.id, currentUser.id).then(setUserRating);
+        }
+    }, [currentUser, material.id]);
+
+    const handleRate = async (rating: number) => {
+        if (!currentUser) return;
+
+        if (material.authorId === currentUser.id) {
+            alert("You cannot rate your own material.");
+            return;
+        }
+
+        setUserRating(rating);
+        try {
+            await rateMaterial(material.id, currentUser.id, rating);
+        } catch (error) {
+            console.error("Failed to rate", error);
+            // Revert on error?
+        }
+    };
+
+    const handleDownload = async () => {
+        try {
+            setIsDownloading(true);
+            setDownloadError(null);
+            await downloadMaterial(material);
+        } catch (error) {
+            console.error('Download failed:', error);
+            setDownloadError('Failed to download file. Please try again.');
+        } finally {
+            setIsDownloading(false);
+        }
+    };
+
     return (
         <div className="fixed inset-0 z-50 bg-white dark:bg-[#050505] flex flex-col md:flex-row animate-slide-up overflow-hidden">
             {/* Material View Sidebar (Metadata) */}
@@ -20,7 +74,24 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
                 </button>
 
                 <div className="mb-6">
-                    <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2 leading-tight">{material.title}</h1>
+                    <div className="flex justify-between items-start mb-2">
+                        <h1 className="text-2xl font-bold text-gray-900 dark:text-white leading-tight">{material.title}</h1>
+                        <div className="flex flex-col items-end">
+                            <div className="flex items-center gap-1">
+                                {[1, 2, 3, 4, 5].map((star) => (
+                                    <Star
+                                        key={star}
+                                        size={20}
+                                        className={`cursor-pointer transition-colors ${(userRating || 0) >= star ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300 dark:text-gray-600'
+                                            } hover:fill-yellow-400 hover:text-yellow-400`}
+                                        onClick={() => handleRate(star)}
+                                    />
+                                ))}
+                            </div>
+                            <span className="text-xs text-gray-500 mt-1">Rate this material</span>
+                        </div>
+                    </div>
+
                     <div className="flex flex-wrap gap-2 mb-4">
                         <span className="px-2 py-1 bg-[#0052FF]/10 text-[#0052FF] text-xs font-bold rounded">{material.subject}</span>
                         {material.tags.map(tag => (
@@ -33,6 +104,30 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
                 </div>
 
                 <div className="space-y-3 mb-8">
+                    {/* Download Button */}
+                    <Button
+                        className="w-full justify-between bg-primary-600 hover:bg-primary-700 text-white"
+                        onClick={handleDownload}
+                        disabled={isDownloading}
+                    >
+                        <span>{isDownloading ? 'Downloading...' : 'Download Material'}</span>
+                        <div className="flex items-center gap-2">
+                            {material.downloads !== undefined && (
+                                <span className="text-xs bg-white/20 px-2 py-0.5 rounded-full">
+                                    {material.downloads}
+                                </span>
+                            )}
+                            <Download size={18} className={isDownloading ? 'animate-pulse' : ''} />
+                        </div>
+                    </Button>
+
+                    {/* Error Message */}
+                    {downloadError && (
+                        <div className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-3 rounded-lg">
+                            {downloadError}
+                        </div>
+                    )}
+
                     <Button className="w-full justify-between" onClick={onShowStudyBuddy}>
                         <span>Study Buddy AI</span> <Sparkles size={18} />
                     </Button>
@@ -45,7 +140,7 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
                 </div>
 
                 <div className="mt-auto pt-6 border-t border-gray-200 dark:border-white/10">
-                    <div className="flex items-center gap-3 mb-2">
+                    <div className="flex items-center gap-3 mb-4">
                         <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center font-bold">
                             {material.authorName.charAt(0)}
                         </div>
@@ -54,6 +149,26 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
                             <div className="text-xs text-gray-500">{material.authorUniversity}</div>
                         </div>
                     </div>
+
+                    {currentUser && currentUser.id === material.authorId && (
+                        <Button
+                            variant="outline"
+                            className="w-full text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/10 border-red-200 dark:border-red-900/30"
+                            onClick={async () => {
+                                if (confirm("Are you sure you want to delete this material? This cannot be undone.")) {
+                                    try {
+                                        const { deleteMaterial } = await import('../../services/materialService');
+                                        await deleteMaterial(material.id, currentUser.id);
+                                        onClose();
+                                    } catch (e) {
+                                        alert("Failed to delete material");
+                                    }
+                                }
+                            }}
+                        >
+                            Delete Material
+                        </Button>
+                    )}
                 </div>
             </div>
 

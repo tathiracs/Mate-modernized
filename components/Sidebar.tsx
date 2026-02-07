@@ -12,6 +12,7 @@ import {
     Upload,
     UserCircle,
     Users,
+    Wrench,
     Zap
 } from 'lucide-react';
 import React, { useState } from 'react';
@@ -69,7 +70,7 @@ export const Sidebar = React.memo(({ view, setView, theme, toggleTheme, userKarm
                     <NavItem icon={Home} label={t.nav.feed} active={view === 'feed'} onClick={() => setView('feed')} isCollapsed={isCollapsed} />
                     <NavItem icon={Upload} label={t.nav.upload} active={view === 'upload'} onClick={() => setView('upload')} isCollapsed={isCollapsed} />
                     <NavItem icon={Trophy} label={t.nav.leaderboard} active={view === 'leaderboard'} onClick={() => setView('leaderboard')} isCollapsed={isCollapsed} />
-                    <NavItem icon={Users} label={t.nav.groups} active={view === 'groups'} onClick={() => setView('groups')} isCollapsed={isCollapsed} />
+                    <NavItem icon={Wrench} label="Tools" active={view === 'tools'} onClick={() => setView('tools')} isCollapsed={isCollapsed} />
                     <NavItem icon={MessageSquare} label={t.nav.qa} active={view === 'requests'} onClick={() => setView('requests')} isCollapsed={isCollapsed} />
                     <NavItem icon={UserCircle} label={t.nav.profile} active={view === 'profile'} onClick={() => setView('profile')} isCollapsed={isCollapsed} />
                 </nav>
