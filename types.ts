@@ -77,6 +77,7 @@ export interface Material {
   fileType: 'pdf' | 'docx' | 'txt' | 'jpg' | 'png';
   uploadDate: string;
   content: string; // Mock content for AI analysis
+  extractedContent?: string | null; // Real content from PDF extraction
   tags: string[];
   groupId?: string; // Optional: If belongs to a group
   views?: number; // Number of times viewed

@@ -1,4 +1,4 @@
-import { ArrowUp, Bookmark, Download, Eye, Share2, Star } from 'lucide-react';
+import { Bookmark, Download, Eye, Heart, Share2, Star } from 'lucide-react';
 import React from 'react';
 import { useShare } from '../hooks/useShare';
 import { Material, User } from '../types';
@@ -126,16 +126,16 @@ export const MaterialCard = React.memo(({ material, isSaved, isUpvoted, onClick,
                         </button>
 
                         {/* Upvote Button */}
+                        {/* Like Button */}
                         <button
                             onClick={(e) => onUpvote(material.id, e)}
-                            disabled={isUpvoted}
                             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all hover:scale-105 ${isUpvoted
-                                ? 'bg-secondary-500/10 text-secondary-500 cursor-default'
-                                : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300 hover:bg-primary-600/10 hover:text-primary-600'
+                                ? 'bg-red-500/10 text-red-500 hover:bg-red-500/20'
+                                : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10 hover:text-red-500'
                                 }`}
-                            aria-label="Upvote"
+                            aria-label={isUpvoted ? 'Unlike' : 'Like'}
                         >
-                            <ArrowUp size={16} fill={isUpvoted ? 'currentColor' : 'none'} />
+                            <Heart size={16} className={isUpvoted ? 'fill-current' : ''} />
                             <span className="text-sm">{material.upvotes}</span>
                         </button>
                     </div>

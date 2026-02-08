@@ -1,6 +1,6 @@
 
-import { GoogleGenAI, Type, Schema } from "@google/genai";
-import { Flashcard, ConceptMapData } from "../types";
+import { GoogleGenAI, Schema, Type } from "@google/genai";
+import { ConceptMapData, Flashcard } from "../types";
 
 // Initialize Gemini Client
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
@@ -67,87 +67,94 @@ export const performAISearch = async (query: string): Promise<{ text: string, so
  * Analyze uploaded file metadata (Simulated)
  */
 export const analyzeFileMetadata = async (filename: string): Promise<{ title: string, subject: string, description: string, tags: string[] }> => {
-    const schema: Schema = {
-        type: Type.OBJECT,
-        properties: {
-            title: { type: Type.STRING },
-            subject: { type: Type.STRING },
-            description: { type: Type.STRING },
-            tags: { type: Type.ARRAY, items: { type: Type.STRING } }
-        },
-        required: ['title', 'subject', 'description', 'tags']
-    };
+  const schema: Schema = {
+    type: Type.OBJECT,
+    properties: {
+      title: { type: Type.STRING },
+      subject: { type: Type.STRING },
+      description: { type: Type.STRING },
+      tags: { type: Type.ARRAY, items: { type: Type.STRING } }
+    },
+    required: ['title', 'subject', 'description', 'tags']
+  };
 
-    try {
-        const response = await ai.models.generateContent({
-            model: CHAT_MODEL,
-            contents: `Simulate an analysis of a student study file named "${filename}". 
+  try {
+    const response = await ai.models.generateContent({
+      model: CHAT_MODEL,
+      contents: `Simulate an analysis of a student study file named "${filename}". 
             Based on the filename, generate a professional Title, likely Subject (e.g., Mathematics, Computer Science, Biology), 
             a concise 2-sentence Description, and 3 relevant Tags.`,
-            config: {
-                responseMimeType: "application/json",
-                responseSchema: schema
-            }
-        });
-        
-        if (response.text) {
-            return JSON.parse(response.text);
-        }
-        throw new Error("No data returned");
-    } catch (e) {
-        console.error(e);
-        return {
-            title: filename,
-            subject: "General",
-            description: "Uploaded document.",
-            tags: ["Notes"]
-        };
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: schema
+      }
+    });
+
+    if (response.text) {
+      return JSON.parse(response.text);
     }
+    throw new Error("No data returned");
+  } catch (e) {
+    console.error(e);
+    return {
+      title: filename,
+      subject: "General",
+      description: "Uploaded document.",
+      tags: ["Notes"]
+    };
+  }
+};
+
+// Helper for retrying 429 errors
+const retryWithBackoff = async <T>(fn: () => Promise<T>, retries = 3, delay = 2000): Promise<T> => {
+  try {
+    return await fn();
+  } catch (error: any) {
+    if (retries === 0 || (!error?.status?.includes('RESOURCE_EXHAUSTED') && error?.status !== 429)) {
+      throw error;
+    }
+    console.warn(`Rate limited. Retrying in ${delay}ms... (${retries} retries left)`);
+    await new Promise(resolve => setTimeout(resolve, delay));
+    return retryWithBackoff(fn, retries - 1, delay * 2);
+  }
 };
 
 /**
  * Generate Flashcards from material content
  */
 export const generateFlashcards = async (content: string): Promise<Flashcard[]> => {
-  const schema: Schema = {
-    type: Type.ARRAY,
-    items: {
-      type: Type.OBJECT,
-      properties: {
-        front: {
-          type: Type.STRING,
-          description: "The term or question on the front of the flashcard.",
-        },
-        back: {
-          type: Type.STRING,
-          description: "The definition or answer on the back of the flashcard.",
-        },
-      },
-      required: ["front", "back"],
-    },
-  };
+  const prompt = `
+    Analyze the following study material and create 5-10 high-quality flashcards.
+    Focus on key definitions, formulas, and important concepts.
+    Return ONLY a JSON array of objects with 'front' and 'back' properties.
+    Do not use markdown formatting.
+    
+    Content:
+    ${content.slice(0, 10000)} // Limit context window
+    `;
 
-  try {
-    const response = await ai.models.generateContent({
-      model: FLASHCARD_MODEL,
-      contents: `Generate 5-8 high-quality study flashcards based on the following text. 
-      Focus on key concepts, definitions, and important dates/formulas.
-      
-      Text: ${content.substring(0, 20000)}`,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: schema,
-      },
-    });
+  return retryWithBackoff(async () => {
+    try {
+      const response = await ai.models.generateContent({
+        model: FLASHCARD_MODEL,
+        contents: prompt,
+        config: {
+          responseMimeType: "application/json",
+        }
+      });
 
-    if (response.text) {
-      return JSON.parse(response.text) as Flashcard[];
+      if (!response.text) {
+        throw new Error("No text returned from Gemini");
+      }
+
+      // Clean markdown check
+      const jsonStr = response.text.replace(/```json/g, '').replace(/```/g, '').trim();
+      return JSON.parse(jsonStr) as Flashcard[];
+    } catch (error) {
+      console.error("Error generating flashcards:", error);
+      throw error;
     }
-    return [];
-  } catch (error) {
-    console.error("Failed to generate flashcards:", error);
-    return [];
-  }
+  });
 };
 
 /**

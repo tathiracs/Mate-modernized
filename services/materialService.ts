@@ -9,7 +9,8 @@ export const uploadMaterial = async (
     subject: string,
     description: string,
     tags: string[],
-    user: User
+    user: User,
+    extractedText: string | null = null
 ): Promise<Material> => {
     try {
         // 1. Create a reference to storage
@@ -46,8 +47,9 @@ export const uploadMaterial = async (
             views: 0,
             downloads: 0,
 
-            // AI Mock (placeholder until AI service is built)
-            content: "AI Analysis pending...",
+            // AI Content (Cached)
+            extractedContent: extractedText,
+            content: "AI Analysis pending...", // Placeholder for backward compatibility
 
             createdAt: serverTimestamp()
         };
@@ -151,35 +153,68 @@ export const subscribeToMaterials = (onUpdate: (materials: Material[]) => void) 
  */
 export const downloadMaterial = async (material: Material): Promise<void> => {
     try {
-        // 1. Create a temporary anchor element to trigger download
-        // Using the Firebase Storage URL directly bypasses CORS issues
+        // 1. Fetch the file as a blob
+        // This avoids opening a new tab and forces a download behavior
+        const response = await fetch(material.downloadUrl);
+        if (!response.ok) throw new Error("Network response was not ok");
+
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+
+        // 2. Create a temporary anchor element
         const link = document.createElement('a');
-        link.href = material.downloadUrl;
+        link.href = url;
 
         // Set filename: use title + file extension
-        const fileExtension = material.fileType;
-        const filename = `${material.title}.${fileExtension}`;
+        // Use the extension from the fileType or infer from MIME type if needed
+        const fileExtension = material.fileType || 'file';
+        const filename = `${material.title.replace(/[^a-z0-9]/gi, '_')}.${fileExtension}`;
         link.download = filename;
 
-        // Set target to open in new tab (Firebase Storage will handle the download)
-        link.target = '_blank';
-
-        // 2. Trigger download
+        // 3. Trigger download
         document.body.appendChild(link);
         link.click();
 
-        // 3. Cleanup
+        // 4. Cleanup
         document.body.removeChild(link);
+        window.URL.revokeObjectURL(url); // Free up memory
 
-        // 4. Increment download count in Firestore (atomic operation)
+        // 5. Increment download count in Firestore (atomic operation)
         const materialRef = doc(db, 'materials', material.id);
         await updateDoc(materialRef, {
             downloads: increment(1)
         });
 
     } catch (error) {
-        console.error('Error downloading material:', error);
-        throw error;
+        console.error('Error downloading material, falling back to direct link:', error);
+
+        // Fallback Strategy
+        const type = material.fileType?.toLowerCase();
+        const browserRenderable = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'txt', 'html'];
+
+        if (browserRenderable.includes(type || '')) {
+            // For PDFs/Images, we MUST open in a new tab to ensure they are accessible
+            // if the blob fetch failed (likely CORS). Hidden iframe won't work (silent render).
+            window.open(material.downloadUrl, '_blank');
+        } else {
+            // For Office files/Zips, hidden iframe works perfectly (silent download)
+            const iframe = document.createElement('iframe');
+            iframe.style.display = 'none';
+            iframe.src = material.downloadUrl;
+            document.body.appendChild(iframe);
+            setTimeout(() => document.body.removeChild(iframe), 60000);
+        }
+
+        // Ensure download count is still incremented in fallback case
+        // We do this optimistically here
+        try {
+            const materialRef = doc(db, 'materials', material.id);
+            await updateDoc(materialRef, {
+                downloads: increment(1)
+            });
+        } catch (incError) {
+            console.error("Failed to increment download count in fallback:", incError);
+        }
     }
 };
 
@@ -343,4 +378,84 @@ export const deleteMaterial = async (materialId: string, userId: string): Promis
         console.error("Error deleting material:", error);
         throw error;
     }
+};
+/**
+ * Save extracted text content for a material to Firestore
+ * This acts as a cache to avoid re-downloading/re-parsing
+ */
+export const saveExtractedContent = async (materialId: string, content: string) => {
+    try {
+        const materialRef = doc(db, 'materials', materialId);
+        await updateDoc(materialRef, {
+            extractedContent: content
+        });
+    } catch (error) {
+        console.error("Error saving extracted content:", error);
+        // Don't throw, just log.
+    }
+};
+
+/**
+ * Get extracted text content for a material from Firestore
+ */
+export const getExtractedContent = async (materialId: string): Promise<string | null> => {
+    try {
+        const materialRef = doc(db, 'materials', materialId);
+        const docSnap = await getDoc(materialRef);
+        if (docSnap.exists()) {
+            return docSnap.data().extractedContent || null;
+        }
+        return null;
+    } catch (error) {
+        console.error("Error fetching extracted content:", error);
+        return null;
+    }
+};
+
+
+
+export const getOrExtractContent = async (material: Material): Promise<string> => {
+    // 1. Return cached content if available
+    if (material.extractedContent && material.extractedContent.length > 50) {
+        return material.extractedContent;
+    }
+
+    // 2. Mock content check (ignore placeholders)
+    if (material.content && material.content !== "AI Analysis pending..." && material.content.length > 50) {
+        return material.content;
+    }
+
+    // 3. Extract on demand
+    console.log("Extracting content on-demand for:", material.title);
+    try {
+        const response = await fetch(material.downloadUrl);
+        const arrayBuffer = await response.arrayBuffer();
+        let text = "";
+
+        const fileType = material.fileType?.toLowerCase();
+
+        if (fileType === 'pdf') {
+            const { extractTextFromPDF } = await import('../utils/pdfExtractor');
+            text = await extractTextFromPDF(arrayBuffer);
+        } else if (fileType === 'docx') {
+            const { extractTextFromDocx } = await import('../utils/officeExtractor');
+            text = await extractTextFromDocx(arrayBuffer);
+        } else if (fileType === 'pptx') {
+            const { extractTextFromPptx } = await import('../utils/officeExtractor');
+            text = await extractTextFromPptx(arrayBuffer);
+        } else if (fileType === 'txt') {
+            text = new TextDecoder().decode(arrayBuffer);
+        }
+
+        if (text && text.length > 0) {
+            // Cache it!
+            await saveExtractedContent(material.id, text);
+            return text;
+        }
+
+    } catch (error) {
+        console.error("On-demand extraction failed:", error);
+    }
+
+    return "Content could not be extracted. Please try downloading the file.";
 };

@@ -23,15 +23,37 @@ export const UploadView = ({ onBack, onUpload, groups, preSelectedGroupId, lang,
     const [isUploading, setIsUploading] = useState(false);
     const t = TRANSLATIONS[lang];
 
+    const [extractedText, setExtractedText] = useState<string | null>(null);
+
     const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
             const file = e.target.files[0];
+
+            // File Type Validation
+            const allowedExtensions = ['.pdf', '.doc', '.docx', '.ppt', '.pptx', '.jpg', '.jpeg', '.png', '.webp'];
+            const fileName = file.name.toLowerCase();
+            const isValidType = allowedExtensions.some(ext => fileName.endsWith(ext));
+
+            if (!isValidType) {
+                alert("File type not supported. Please upload PDF, Word, PowerPoint, or Image files.");
+                e.target.value = '';
+                return;
+            }
+
+            // File Size Validation (10MB)
+            const MAX_SIZE = 10 * 1024 * 1024; // 10MB in bytes
+            if (file.size > MAX_SIZE) {
+                alert("File is too large. Maximum size is 10MB.");
+                e.target.value = '';
+                return;
+            }
+
             setSelectedFile(file);
+            setExtractedText(null); // Reset
 
             setIsAnalyzing(true);
             try {
-                // Determine file type handling based on extension or mime
-                // For now, assume we just simluate metadata extraction or use file name
+                // 1. Analyze Metadata (Mock/AI)
                 const result = await analyzeFileMetadata(file.name);
                 setFormData({
                     title: result.title,
@@ -39,6 +61,41 @@ export const UploadView = ({ onBack, onUpload, groups, preSelectedGroupId, lang,
                     description: result.description,
                     tags: result.tags.join(', ')
                 });
+
+                // 2. Extract Text (for AI Features)
+                let text = "";
+
+                if (file.type === 'application/pdf' || fileName.endsWith('.pdf')) {
+                    try {
+                        const { extractTextFromPDF } = await import('../../utils/pdfExtractor');
+                        const arrayBuffer = await file.arrayBuffer();
+                        text = await extractTextFromPDF(arrayBuffer);
+                    } catch (e) {
+                        console.error("PDF Extraction Failed", e);
+                    }
+                } else if (fileName.endsWith('.docx')) {
+                    try {
+                        const { extractTextFromDocx } = await import('../../utils/officeExtractor');
+                        text = await extractTextFromDocx(file);
+                    } catch (e) {
+                        console.error("DOCX Extraction Failed", e);
+                    }
+                } else if (fileName.endsWith('.pptx')) {
+                    try {
+                        const { extractTextFromPptx } = await import('../../utils/officeExtractor');
+                        text = await extractTextFromPptx(file);
+                    } catch (e) {
+                        console.error("PPTX Extraction Failed", e);
+                    }
+                }
+
+                if (text && text.length > 0) {
+                    setExtractedText(text);
+                    console.log("Text Extracted:", text.length, "chars");
+                } else if (fileName.endsWith('.pdf') || fileName.endsWith('.docx') || fileName.endsWith('.pptx')) {
+                    console.warn("Text Extraction returned empty string");
+                    // alert("Warning: Could not read text from this file.");
+                }
             } catch (error) {
                 console.error("Analysis failed", error);
             } finally {
@@ -57,7 +114,8 @@ export const UploadView = ({ onBack, onUpload, groups, preSelectedGroupId, lang,
                 formData.subject,
                 formData.description,
                 formData.tags.split(',').map(tag => tag.trim()),
-                currentUser
+                currentUser,
+                extractedText // Pass extracted text
             );
             onUpload(target);
         } catch (error) {
@@ -102,9 +160,16 @@ export const UploadView = ({ onBack, onUpload, groups, preSelectedGroupId, lang,
                         <h3 className="font-bold text-lg mb-2 dark:text-white">
                             {selectedFile ? selectedFile.name : "Click to Upload"}
                         </h3>
-                        <p className="text-gray-500 text-sm">PDF, DOCX, TXT (Max 10MB)</p>
-                        <div className="mt-4 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gradient-to-r from-[#0052FF]/10 to-[#00FF85]/10 text-xs font-bold text-[#0052FF]">
-                            <Sparkles size={12} /> Auto-Fill Enabled
+                        <p className="text-gray-500 text-sm">PDF, DOCX, PPTX, Images (Max 10MB)</p>
+                        <div className="mt-4 flex gap-2 justify-center">
+                            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gradient-to-r from-[#0052FF]/10 to-[#00FF85]/10 text-xs font-bold text-[#0052FF]">
+                                <Sparkles size={12} /> Auto-Fill Enabled
+                            </span>
+                            {extractedText && (
+                                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#00FF85]/10 text-xs font-bold text-[#00CC6A]">
+                                    <Sparkles size={12} /> AI Ready
+                                </span>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -140,9 +205,7 @@ export const UploadView = ({ onBack, onUpload, groups, preSelectedGroupId, lang,
                                 className="w-full bg-gray-50 dark:bg-[#050505] border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3 outline-none focus:border-[#0052FF] dark:text-white"
                             >
                                 <option value="public">{t.feed.global}</option>
-                                {groups.map((g) => (
-                                    <option key={g.id} value={g.id}>{g.name}</option>
-                                ))}
+                                <option value="university">Uni Hub - {currentUser.university || 'My University'}</option>
                             </select>
                         </div>
                     </div>

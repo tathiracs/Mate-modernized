@@ -338,3 +338,55 @@ const getUserAchievements = async (uid: string, karma: number) => {
         { id: 6, name: 'Mentor', description: 'Help 100 students', icon: '🎓', unlocked: karma > 10000 }
     ];
 };
+/**
+ * Toggle saved status of a material for a user
+ */
+export const toggleSavedMaterial = async (userId: string, materialId: string): Promise<boolean> => {
+    try {
+        const userRef = doc(db, 'users', userId);
+        const userDoc = await getDoc(userRef);
+
+        if (!userDoc.exists()) {
+            console.error("User document not found for toggling save");
+            return false;
+        }
+
+        const userData = userDoc.data();
+        const savedMaterials = userData?.savedMaterialIds || [];
+        const isSaved = savedMaterials.includes(materialId);
+
+        let newSavedMaterials;
+        if (isSaved) {
+            newSavedMaterials = savedMaterials.filter((id: string) => id !== materialId);
+        } else {
+            newSavedMaterials = [...savedMaterials, materialId];
+        }
+
+        await setDoc(userRef, {
+            savedMaterialIds: newSavedMaterials
+        }, { merge: true });
+
+        return !isSaved;
+    } catch (error) {
+        console.error("Error toggling saved material:", error);
+        throw error;
+    }
+};
+
+/**
+ * Get saved material IDs for a user
+ */
+export const getSavedMaterials = async (userId: string): Promise<string[]> => {
+    try {
+        const userRef = doc(db, 'users', userId);
+        const userDoc = await getDoc(userRef);
+
+        if (userDoc.exists()) {
+            return userDoc.data().savedMaterialIds || [];
+        }
+        return [];
+    } catch (error) {
+        console.error("Error fetching saved materials:", error);
+        return [];
+    }
+};

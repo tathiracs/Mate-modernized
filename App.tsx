@@ -1,4 +1,3 @@
-import { onAuthStateChanged } from 'firebase/auth';
 import { Menu } from 'lucide-react';
 import React, { lazy, useEffect, useState } from 'react';
 import { LoginView, RegisterView } from './components/Auth';
@@ -18,9 +17,9 @@ import { ToolsView } from './features/tools/ToolsView';
 import { UploadView } from './features/upload';
 import { useKarma, useLanguage, useTheme } from './hooks';
 import { auth } from './services/firebase';
-import { subscribeToMaterials, upvoteMaterial } from './services/materialService';
+import { upvoteMaterial } from './services/materialService';
 import { subscribeToQuestions } from './services/questionService';
-import { getUserProfile, getYearReviewStats } from './services/userService';
+import { getSavedMaterials, getYearReviewStats, toggleSavedMaterial } from './services/userService';
 import { Group, Material, Question, User } from './types';
 import { getRankInfo } from './utils';
 
@@ -31,18 +30,17 @@ const FlashcardGenerator = lazy(() => import('./components/FlashcardGenerator').
 const YearInReview = lazy(() => import('./components/YearInReview').then(m => ({ default: m.YearInReview })));
 const StudyTimer = lazy(() => import('./components/StudyTimer').then(m => ({ default: m.StudyTimer })));
 
-const App = () => {
+import { DataProvider, useData } from './contexts/DataContext';
+
+const MateApp = () => {
     const [view, setView] = useState('feed');
     const { theme, toggleTheme } = useTheme();
     const { lang, setLang } = useLanguage();
 
-    const [user, setUser] = useState<any>(null);
-    const [userProfile, setUserProfile] = useState<User | null>(null);
+    // Global Data from Context
+    const { user: userProfile, loading: isLoading, materials } = useData();
     const { userKarma, notifications, addNotification, resetKarma } = useKarma(userProfile?.karma || 0);
 
-    const [isAuthenticated, setIsAuthenticated] = useState(false);
-    const [isLoading, setIsLoading] = useState(true);
-    const [materials, setMaterials] = useState<Material[]>([]);
     const [questions, setQuestions] = useState<Question[]>([]);
     const [groups, setGroups] = useState<Group[]>(mockGroups);
     const [savedMaterialIds, setSavedMaterialIds] = useState<Set<string>>(new Set());
@@ -72,93 +70,115 @@ const App = () => {
         }
     }, [showYearReview, userProfile]);
 
-    const handleUpvote = async (id: string, e: React.MouseEvent) => {
+    const handleLike = async (id: string, e: React.MouseEvent) => {
         e.stopPropagation();
         if (hasUpvoted[id] || !userProfile) return;
 
         try {
             // Optimistically update UI
             setHasUpvoted(prev => ({ ...prev, [id]: true }));
-            setMaterials(prev => prev.map(m => m.id === id ? { ...m, upvotes: m.upvotes + 1 } : m));
+            // Note: materials in context are read-only (immutable-ish), updating them locally in feed view 
+            // is tricky if we don't have a setMaterials in context exposed properly, 
+            // but we rely on real-time subscription in DataContext to update materials eventually.
+            // For now, optimistic update might not reflect in 'materials' array from context immediately 
+            // unless we update it. But FeedView uses 'materials' prop. 
 
-            // Update Firestore and award karma
+            // Update Firestore 
             await upvoteMaterial(id, userProfile.id);
 
-            // Show notification
-            addNotification("Upvoted Content", POINT_SYSTEM.UPVOTE_GIVEN);
+        } catch (error) {
+            console.error("Error liking:", error);
+            setHasUpvoted(prev => ({ ...prev, [id]: false }));
+        }
+    };
 
-            // Refresh user profile to get updated karma
-            const updatedProfile = await getUserProfile(userProfile.id);
-            if (updatedProfile) {
-                setUserProfile(updatedProfile);
+    // Load saved materials when user logs in
+    useEffect(() => {
+        const loadSavedMaterials = async () => {
+            if (userProfile?.id) {
+                try {
+                    const savedIds = await getSavedMaterials(userProfile.id);
+                    setSavedMaterialIds(new Set(savedIds));
+                } catch (error) {
+                    console.error("Error loading saved materials:", error);
+                }
+            }
+        };
+        loadSavedMaterials();
+    }, [userProfile?.id]);
+
+    const handleSave = async (materialId: string, e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (!userProfile) {
+            setView('login');
+            return;
+        }
+
+        // Optimistic update
+        const isSaved = savedMaterialIds.has(materialId);
+        setSavedMaterialIds(prev => {
+            const next = new Set(prev);
+            if (isSaved) {
+                next.delete(materialId);
+            } else {
+                next.add(materialId);
+            }
+            return next;
+        });
+
+        try {
+            await toggleSavedMaterial(userProfile.id, materialId);
+
+            // Notification
+            if (!isSaved) {
+                addNotification("Material Saved", 0);
             }
         } catch (error) {
-            console.error("Error upvoting:", error);
-            // Revert optimistic update on error
-            setHasUpvoted(prev => ({ ...prev, [id]: false }));
-            setMaterials(prev => prev.map(m => m.id === id ? { ...m, upvotes: m.upvotes - 1 } : m));
-        }
-    };
-
-    const handleSave = (id: string, e: React.MouseEvent) => {
-        e.stopPropagation();
-        const newSet = new Set(savedMaterialIds);
-        if (newSet.has(id)) {
-            newSet.delete(id);
-        } else {
-            newSet.add(id);
-        }
-        setSavedMaterialIds(newSet);
-    };
-
-
-    useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, async (user) => {
-            if (user) {
-                setUser(user);
-                setIsAuthenticated(true);
-
-                // Fetch user profile
-                const profile = await getUserProfile(user.uid);
-                if (profile) {
-                    setUserProfile(profile);
-                    if (view === 'login' || view === 'register' || view === 'setup_profile') {
-                        setView('feed');
-                    }
+            console.error("Error saving material:", error);
+            // Revert on error
+            setSavedMaterialIds(prev => {
+                const next = new Set(prev);
+                if (isSaved) {
+                    next.add(materialId);
                 } else {
-                    // New user, needs setup
-                    setView('setup_profile');
+                    next.delete(materialId);
+                }
+                return next;
+            });
+            addNotification("Failed to save", 0);
+        }
+    };
+
+
+    // Route protection and redirection handled by checking userProfile
+    useEffect(() => {
+        if (!isLoading) {
+            if (userProfile) {
+                if (view === 'login' || view === 'register' || view === 'setup_profile') {
+                    setView('feed');
                 }
             } else {
-                setUser(null);
-                setUserProfile(null);
-                setIsAuthenticated(false);
-                setView('login');
+                if (view !== 'register' && view !== 'login') {
+                    setView('login');
+                }
             }
-            setIsLoading(false);
-        });
+        }
+    }, [userProfile, isLoading, view]);
 
-        return () => unsubscribe();
-    }, [view]);
 
-    // Subscribe to materials feed
+    // Subscribe to questions (Keep local for now, or move to context later)
     useEffect(() => {
-        const unsubscribe = subscribeToMaterials((newMaterials) => {
-            setMaterials(newMaterials);
-        });
-        return () => unsubscribe();
-    }, []);
-
-    // Subscribe to questions
-    useEffect(() => {
+        if (!userProfile) return;
         const unsubscribe = subscribeToQuestions((newQuestions) => {
             setQuestions(newQuestions);
         });
         return () => unsubscribe();
-    }, []);
+    }, [userProfile]);
 
     const handleProfileComplete = (newProfile: User) => {
-        setUserProfile(newProfile);
+        // Refresh handled by context automatically via auth change usually, 
+        // but we might need to force refresh if profile setup creates user doc after auth.
+        // For now, assuming context updates.
         setView('feed');
     };
 
@@ -222,38 +242,29 @@ const App = () => {
         } catch (error) {
             console.error("Error signing out:", error);
         }
-        // Reset all user-specific state to initial values
-        setMaterials([]);
-        setQuestions([]);
-        setGroups(mockGroups);
-        setSavedMaterialIds(new Set());
-        setHasUpvoted({});
-
-        // Close all modals
-        setSelectedMaterial(null);
-        setShowStudyBuddy(false);
-        setShowFlashcards(false);
-        setShowConceptMap(false);
-        setShowYearReview(false);
-        setShowStudyTimer(false);
-        setShowLogoutConfirm(false);
-
-        // Reset study session data
-        setStudySessions([]);
-        setTodayStudyTime(0);
-
-        // Reset karma and clear notifications
+        // State reset handled by view change and context update
         resetKarma(0);
-
-        // Navigate to login
         setView('login');
     };
 
     // Views rendering
     if (isLoading) return <div className="flex items-center justify-center h-screen bg-background-light dark:bg-[#050505] text-gray-900 dark:text-white">Loading...</div>;
-    if (view === 'login') return <LoginView onSuccess={() => { }} onSwitchMode={() => setView('register')} />;
-    if (view === 'register') return <RegisterView onSuccess={() => { }} onSwitchMode={() => setView('login')} />;
-    if (view === 'setup_profile' && user) return <SetupProfileView user={user} onComplete={handleProfileComplete} />;
+
+    // Auth Views
+    if (!userProfile && view === 'login') return <LoginView onSuccess={() => { }} onSwitchMode={() => setView('register')} />;
+    if (!userProfile && view === 'register') return <RegisterView onSuccess={() => { }} onSwitchMode={() => setView('login')} />;
+
+    // Setup Profile (if logged in but no profile - rare if context handles it well)
+    // Actually Context returns null user if no profile found.
+    // If auth.currentUser exists but userProfile is null? 
+    // The DataContext sets user to null if no profile. 
+    // We need to handle "Authenticated but no Profile" state.
+    // DataContext currently sets loading=false if user is missing.
+    // So if auth is valid but profile missing -> user is null.
+    // We need to know if auth is valid. 
+    // Let's rely on standard flow: Login -> Setup.
+
+    if (view === 'setup_profile') return <SetupProfileView user={auth.currentUser} onComplete={handleProfileComplete} />;
 
     return (
         <div className={`min-h-screen bg-background-light dark:bg-[#050505] text-gray-900 dark:text-white flex transition-colors duration-300 font-sans`}>
@@ -282,7 +293,7 @@ const App = () => {
                         savedMaterialIds={savedMaterialIds}
                         hasUpvoted={hasUpvoted}
                         onMaterialClick={(m: Material) => setSelectedMaterial(m)}
-                        onUpvote={handleUpvote}
+                        onUpvote={handleLike}
                         onSave={handleSave}
                         setView={setView}
                         requests={questions}
@@ -312,12 +323,18 @@ const App = () => {
                     <ToolsView />
                 )}
 
-                {view === 'profile' && (
+                {view === 'profile' && userProfile && (
                     <ProfileView
-                        currentUser={userProfile!}
-                        userKarma={userProfile?.karma || 0}
+                        currentUser={userProfile}
+                        userKarma={userProfile.karma}
                         onShowYearReview={() => setShowYearReview(true)}
                         lang={lang}
+                        savedMaterialIds={savedMaterialIds}
+                        materials={materials}
+                        onMaterialClick={setSelectedMaterial}
+                        onLike={handleLike}
+                        onSave={handleSave}
+                        hasUpvoted={hasUpvoted}
                     />
                 )}
 
@@ -357,7 +374,7 @@ const App = () => {
             {showStudyBuddy && selectedMaterial && (
                 <div className="fixed inset-y-0 right-0 z-[60] w-full md:w-[450px] animate-slide-left shadow-2xl">
                     <StudyBuddy
-                        content={selectedMaterial.content}
+                        content={selectedMaterial.extractedContent || selectedMaterial.content}
                         documentTitle={selectedMaterial.title}
                         onClose={() => setShowStudyBuddy(false)}
                     />
@@ -366,14 +383,14 @@ const App = () => {
 
             {showFlashcards && selectedMaterial && (
                 <FlashcardGenerator
-                    content={selectedMaterial.content}
+                    content={selectedMaterial.extractedContent || selectedMaterial.content}
                     onClose={() => setShowFlashcards(false)}
                 />
             )}
 
             {showConceptMap && selectedMaterial && (
                 <ConceptMap
-                    content={selectedMaterial.content}
+                    content={selectedMaterial.extractedContent || selectedMaterial.content}
                     title={selectedMaterial.title}
                     onClose={() => setShowConceptMap(false)}
                 />
@@ -417,6 +434,14 @@ const App = () => {
                 />
             )}
         </div>
+    );
+};
+
+const App = () => {
+    return (
+        <DataProvider>
+            <MateApp />
+        </DataProvider>
     );
 };
 

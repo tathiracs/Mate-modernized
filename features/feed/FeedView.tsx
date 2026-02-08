@@ -24,7 +24,7 @@ interface FeedViewProps {
 }
 
 export const FeedView = ({ materials, savedMaterialIds, hasUpvoted, onMaterialClick, onUpvote, onSave, setView, requests, onSelectRequest, onPostRequest, userUniversity, lang, currentUser }: FeedViewProps) => {
-    const [feedType, setFeedType] = useState<'global' | 'university'>('global');
+    const [feedType, setFeedType] = useState<'global' | 'university'>('university');
     const [searchQuery, setSearchQuery] = useState('');
     const [aiAnswer, setAiAnswer] = useState<{ text: string, sources: any[] } | null>(null);
     const [isSearchingAI, setIsSearchingAI] = useState(false);
@@ -203,17 +203,17 @@ export const FeedView = ({ materials, savedMaterialIds, hasUpvoted, onMaterialCl
                     <div className="flex items-center justify-between mb-6">
                         <div className="flex gap-4">
                             <button
-                                onClick={() => setFeedType('global')}
-                                className={`text-xl font-bold transition-colors ${feedType === 'global' ? 'text-gray-900 dark:text-white' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'}`}
-                            >
-                                {t.feed.global}
-                            </button>
-                            <button
                                 onClick={() => setFeedType('university')}
                                 className={`text-xl font-bold transition-colors flex items-center gap-2 ${feedType === 'university' ? 'text-gray-900 dark:text-white' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'}`}
                             >
                                 {userUniversity.split(' ')[0]} {t.feed.hub}
                                 {feedType === 'university' && <span className="w-2 h-2 rounded-full bg-[#00FF85]"></span>}
+                            </button>
+                            <button
+                                onClick={() => setFeedType('global')}
+                                className={`text-xl font-bold transition-colors ${feedType === 'global' ? 'text-gray-900 dark:text-white' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'}`}
+                            >
+                                {t.feed.global}
                             </button>
                         </div>
                         <div className="flex gap-2">

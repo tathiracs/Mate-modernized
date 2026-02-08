@@ -16,6 +16,7 @@ interface MaterialDetailViewProps {
 export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShowFlashcards, onShowConceptMap, currentUser }: MaterialDetailViewProps) => {
     const [isDownloading, setIsDownloading] = useState(false);
     const [downloadError, setDownloadError] = useState<string | null>(null);
+    const [isLoadingPreview, setIsLoadingPreview] = useState(true);
     const hasIncrementedView = useRef(false);
 
     const [userRating, setUserRating] = useState<number | null>(null);
@@ -129,7 +130,7 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
                     )}
 
                     <Button className="w-full justify-between" onClick={onShowStudyBuddy}>
-                        <span>Study Buddy AI</span> <Sparkles size={18} />
+                        <span>Mate Study Buddy</span> <Sparkles size={18} />
                     </Button>
                     <Button variant="secondary" className="w-full justify-between" onClick={onShowFlashcards}>
                         <span>Generate Flashcards</span> <Zap size={18} />
@@ -172,53 +173,53 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
                 </div>
             </div>
 
-            {/* Content Viewer (Mock) */}
-            <div className="flex-1 bg-white dark:bg-[#111] p-8 md:p-16 overflow-y-auto flex justify-center">
-                <div className="max-w-3xl w-full bg-white dark:bg-white text-black shadow-2xl min-h-[1000px] p-12 rounded-sm relative">
-                    {/* Document Content */}
-                    <div className="min-h-[600px]">
-                        {material.downloadUrl ? (
-                            <>
-                                {['jpg', 'jpeg', 'png', 'gif'].includes(material.fileType.toLowerCase()) ? (
-                                    <div className="flex justify-center">
-                                        <img
-                                            src={material.downloadUrl}
-                                            alt={material.title}
-                                            className="max-w-full h-auto rounded-lg shadow-md"
-                                        />
-                                    </div>
-                                ) : material.fileType.toLowerCase() === 'pdf' ? (
-                                    <iframe
-                                        src={material.downloadUrl}
-                                        className="w-full h-[800px] border-none rounded-lg shadow-sm"
-                                        title={material.title}
-                                    />
-                                ) : (
-                                    <div className="text-center py-20">
-                                        <p className="text-xl text-gray-500 mb-4">Preview not available for this file type.</p>
-                                        <p className="font-serif text-lg leading-loose whitespace-pre-wrap text-left bg-gray-50 p-6 rounded-lg">
-                                            {material.content}
-                                        </p>
-                                    </div>
-                                )}
-                            </>
-                        ) : (
-                            <div>
-                                <h2 className="text-3xl font-serif font-bold mb-6 border-b-2 border-black pb-4">{material.title}</h2>
-                                <p className="font-serif text-lg leading-loose whitespace-pre-wrap">
-                                    {material.content}
-                                </p>
-                            </div>
-                        )}
+            {/* Document Viewer */}
+            <div className="flex-1 bg-gray-100 dark:bg-black/50 relative overflow-hidden flex items-center justify-center group">
+                {/* Buffer Icon / Loading State */}
+                {isLoadingPreview && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-100 dark:bg-[#111] z-10">
+                        <div className="w-12 h-12 border-4 border-[#0052FF] border-t-transparent rounded-full animate-spin mb-4"></div>
+                        <p className="text-gray-500 animate-pulse">Loading Preview...</p>
                     </div>
-                    <div className="h-64 bg-gray-100 rounded mb-6 flex items-center justify-center text-gray-400 font-serif italic">
-                        [Diagram: Calculus Visualization]
+                )}
+
+                {material.fileType === 'pdf' ? (
+                    <iframe
+                        src={`${material.downloadUrl}#toolbar=0`}
+                        className="w-full h-full"
+                        title={material.title}
+                        onLoad={() => setIsLoadingPreview(false)}
+                    />
+                ) : ['jpg', 'jpeg', 'png', 'webp'].includes(material.fileType) ? (
+                    <img
+                        src={material.downloadUrl}
+                        alt={material.title}
+                        className="max-w-full max-h-full object-contain p-4 transition-opacity duration-300"
+                        onLoad={() => setIsLoadingPreview(false)}
+                        style={{ opacity: isLoadingPreview ? 0 : 1 }}
+                    />
+                ) : ['doc', 'docx', 'ppt', 'pptx'].includes(material.fileType) ? (
+                    <iframe
+                        src={`https://docs.google.com/gview?url=${encodeURIComponent(material.downloadUrl)}&embedded=true`}
+                        className="w-full h-full"
+                        title={material.title}
+                        onLoad={() => setIsLoadingPreview(false)}
+                    />
+                ) : material.fileType === 'txt' ? (
+                    // Note: Text files render instantly usually, but we can turn off loading immediately
+                    <div className="w-full h-full p-8 overflow-y-auto bg-white dark:bg-[#111] text-gray-800 dark:text-gray-200 font-mono text-sm whitespace-pre-wrap"
+                        ref={() => setIsLoadingPreview(false)} >
+                        {material.content === "AI Analysis pending..." ? "Loading text content..." : material.extractedContent || material.content}
                     </div>
-                    <p className="font-serif text-lg leading-loose">
-                        Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
-                        Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
-                    </p>
-                </div>
+                ) : (
+                    <div className="text-center p-8">
+                        <Download size={64} className="mx-auto text-gray-400 mb-4" />
+                        <p className="text-gray-500 mb-4">Preview not available for this file type.</p>
+                        <Button onClick={handleDownload}>
+                            <Download size={16} className="mr-2" /> Download to View
+                        </Button>
+                    </div>
+                )}
             </div>
         </div>
     );

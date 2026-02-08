@@ -1,4 +1,5 @@
 import {
+    Bookmark,
     BookOpen,
     Calendar,
     Camera,
@@ -16,9 +17,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
+import { MaterialCard } from '../../components/MaterialCard';
 import { Language, TRANSLATIONS } from '../../constants/translations';
 import { useShare } from '../../hooks/useShare';
-import { User } from '../../types';
+import { Material, User } from '../../types';
 import { getRankInfo } from '../../utils/rankUtils';
 
 interface ProfileViewProps {
@@ -26,13 +28,69 @@ interface ProfileViewProps {
     userKarma: number;
     onShowYearReview: () => void;
     lang: Language;
+    savedMaterialIds: Set<string>;
+    materials: Material[];
+    onMaterialClick: (material: Material) => void;
+    onLike: (id: string, e: React.MouseEvent) => void;
+    onSave: (id: string, e: React.MouseEvent) => void;
+    hasUpvoted: Record<string, boolean>;
 }
 
-export const ProfileView = ({ currentUser, userKarma, onShowYearReview, lang }: ProfileViewProps) => {
+export const ProfileView = ({
+    currentUser,
+    userKarma,
+    onShowYearReview,
+    lang,
+    savedMaterialIds,
+    materials,
+    onMaterialClick,
+    onLike,
+    onSave,
+    hasUpvoted
+}: ProfileViewProps) => {
     const t = TRANSLATIONS[lang];
     const rankInfo = getRankInfo(currentUser.karma);
     const { handleShare } = useShare();
-    const [activeTab, setActiveTab] = useState<'overview' | 'activity' | 'achievements' | 'referrals'>('overview');
+    const [activeTab, setActiveTab] = useState<'overview' | 'activity' | 'achievements' | 'referrals' | 'saved'>('overview');
+
+    // ... (existing code lines 37-414)
+
+    {/* Saved Tab Content */ }
+    {
+        activeTab === 'saved' && (
+            <div className="animate-fade-in-up">
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Saved Materials</h3>
+
+                {(savedMaterialIds?.size || 0) > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {materials
+                            .filter(m => savedMaterialIds.has(m.id))
+                            .map(material => (
+                                <MaterialCard
+                                    key={material.id}
+                                    material={material}
+                                    isSaved={true}
+                                    isUpvoted={!!hasUpvoted[material.id]}
+                                    onClick={onMaterialClick}
+                                    onUpvote={onLike}
+                                    onSave={onSave}
+                                    currentUser={currentUser}
+                                />
+                            ))
+                        }
+                    </div>
+                ) : (
+                    <div className="bg-white dark:bg-[#111] rounded-2xl p-12 text-center border border-gray-200 dark:border-white/5">
+                        <div className="w-16 h-16 bg-gray-100 dark:bg-white/5 rounded-full flex items-center justify-center mx-auto mb-4 text-gray-400">
+                            <Bookmark size={32} />
+                        </div>
+                        <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">No saved items yet</h3>
+                        <p className="text-gray-500">Bookmark materials you want to revisit later.</p>
+                    </div>
+                )}
+            </div>
+        )
+    }
 
     const [stats, setStats] = useState(currentUser.stats || {
         uploads: 0,
@@ -163,6 +221,14 @@ export const ProfileView = ({ currentUser, userKarma, onShowYearReview, lang }: 
                 >
                     Achievements
                     {activeTab === 'achievements' && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#0052FF]"></div>}
+                </button>
+                <button
+                    onClick={() => setActiveTab('saved')}
+                    className={`px-6 py-3 font-medium transition-colors relative whitespace-nowrap flex items-center gap-2 ${activeTab === 'saved' ? 'text-[#0052FF]' : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}
+                >
+                    <Bookmark size={18} className={activeTab === 'saved' ? 'fill-current' : ''} />
+                    Saved
+                    {activeTab === 'saved' && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#0052FF]"></div>}
                 </button>
                 <button
                     onClick={() => setActiveTab('referrals')}
@@ -400,6 +466,40 @@ export const ProfileView = ({ currentUser, userKarma, onShowYearReview, lang }: 
                 </div>
             )}
 
+            {/* Saved Tab Content */}
+            {activeTab === 'saved' && (
+                <div className="animate-fade-in-up">
+                    <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Saved Materials</h3>
+
+                    {(savedMaterialIds?.size || 0) > 0 ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            {materials
+                                .filter(m => savedMaterialIds.has(m.id))
+                                .map(material => (
+                                    <MaterialCard
+                                        key={material.id}
+                                        material={material}
+                                        isSaved={true}
+                                        isUpvoted={!!hasUpvoted[material.id]}
+                                        onClick={onMaterialClick}
+                                        onUpvote={onLike}
+                                        onSave={onSave}
+                                        currentUser={currentUser}
+                                    />
+                                ))
+                            }
+                        </div>
+                    ) : (
+                        <div className="bg-white dark:bg-[#111] rounded-2xl p-12 text-center border border-gray-200 dark:border-white/5">
+                            <div className="w-16 h-16 bg-gray-100 dark:bg-white/5 rounded-full flex items-center justify-center mx-auto mb-4 text-gray-400">
+                                <Bookmark size={32} />
+                            </div>
+                            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">No saved items yet</h3>
+                            <p className="text-gray-500">Bookmark materials you want to revisit later.</p>
+                        </div>
+                    )}
+                </div>
+            )}
         </div>
     );
 };
