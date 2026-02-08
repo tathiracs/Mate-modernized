@@ -128,11 +128,6 @@ const MateApp = () => {
 
         try {
             await toggleSavedMaterial(userProfile.id, materialId);
-
-            // Notification
-            if (!isSaved) {
-                addNotification("Material Saved", 0);
-            }
         } catch (error) {
             console.error("Error saving material:", error);
             // Revert on error
