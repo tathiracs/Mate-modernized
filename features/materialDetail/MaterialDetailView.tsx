@@ -20,6 +20,7 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
     const hasIncrementedView = useRef(false);
 
     const [userRating, setUserRating] = useState<number | null>(null);
+    const [hoverRating, setHoverRating] = useState<number>(0);
 
     // Increment view count when material is opened (only once)
     useEffect(() => {
@@ -78,13 +79,19 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
                     <div className="flex justify-between items-start mb-2">
                         <h1 className="text-2xl font-bold text-gray-900 dark:text-white leading-tight">{material.title}</h1>
                         <div className="flex flex-col items-end">
-                            <div className="flex items-center gap-1">
+                            <div
+                                className="flex items-center gap-1"
+                                onMouseLeave={() => setHoverRating(0)}
+                            >
                                 {[1, 2, 3, 4, 5].map((star) => (
                                     <Star
                                         key={star}
                                         size={20}
-                                        className={`cursor-pointer transition-colors ${(userRating || 0) >= star ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300 dark:text-gray-600'
-                                            } hover:fill-yellow-400 hover:text-yellow-400`}
+                                        className={`cursor-pointer transition-all ${star <= (hoverRating || userRating || 0)
+                                                ? 'fill-yellow-400 text-yellow-400'
+                                                : 'text-gray-300 dark:text-gray-600'
+                                            }`}
+                                        onMouseEnter={() => setHoverRating(star)}
                                         onClick={() => handleRate(star)}
                                     />
                                 ))}

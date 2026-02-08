@@ -2,6 +2,7 @@ import {
     Calculator as Calculators,
     FileText,
     Image as ImageIcon,
+    Info,
     Settings,
     WifiOff
 } from 'lucide-react';
@@ -17,6 +18,7 @@ type ToolType = 'dashboard' | 'image-to-pdf' | 'text-to-pdf' | 'compress' | 'gpa
 
 export const ToolsView = () => {
     const [currentTool, setCurrentTool] = useState<ToolType>('dashboard');
+    const [showTooltip, setShowTooltip] = useState(false);
 
     const renderTool = () => {
         switch (currentTool) {
@@ -40,11 +42,29 @@ export const ToolsView = () => {
                                 <div className="p-3 bg-primary-600 rounded-xl shadow-lg shadow-primary-600/20">
                                     <Settings className="text-white" size={24} />
                                 </div>
-                                <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Offline Tools</h1>
+                                <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                                    Offline Tools
+                                    <div className="relative inline-block">
+                                        <div
+                                            className="cursor-pointer"
+                                            onMouseEnter={() => setShowTooltip(true)}
+                                            onMouseLeave={() => setShowTooltip(false)}
+                                            onClick={() => setShowTooltip(!showTooltip)}
+                                        >
+                                            <Info size={18} className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 transition-colors" />
+                                        </div>
+                                        {showTooltip && (
+                                            <div className="absolute left-0 top-full mt-2 w-72 bg-gray-900 dark:bg-gray-800 text-white text-sm rounded-lg shadow-xl p-3 z-50 animate-fade-in">
+                                                <div className="flex items-start gap-2">
+                                                    <WifiOff size={16} className="flex-shrink-0 mt-0.5" />
+                                                    <p>All tools run 100% offline on your device. No data is uploaded.</p>
+                                                </div>
+                                                <div className="absolute -top-1 left-4 w-2 h-2 bg-gray-900 dark:bg-gray-800 rotate-45"></div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </h1>
                             </div>
-                            <p className="text-gray-600 dark:text-gray-400 flex items-center gap-2">
-                                <WifiOff size={16} /> All tools run 100% offline on your device. No data is uploaded.
-                            </p>
                         </header>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

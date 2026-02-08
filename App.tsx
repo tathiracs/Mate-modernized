@@ -244,6 +244,7 @@ const MateApp = () => {
         }
         // State reset handled by view change and context update
         resetKarma(0);
+        setShowLogoutConfirm(false); // Reset logout modal state
         setView('login');
     };
 
