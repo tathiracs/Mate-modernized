@@ -34,7 +34,7 @@ export const YearInReview: React.FC<Props> = ({ onClose, username, stats }) => {
     const handleShare = async () => {
         const shareData = {
             title: 'My Match 2025 Year in Review',
-            text: `I earned ${data.totalKarma} Karma and helped ${data.studentsHelped} students on Mate! My superpower is ${data.superpower}. Check it out!`,
+            text: `I earned ${data.totalKarma} Spark Points and helped ${data.studentsHelped} students on Mate! My superpower is ${data.superpower}. Check it out!`,
             url: window.location.origin
         };
 
@@ -108,11 +108,11 @@ export const YearInReview: React.FC<Props> = ({ onClose, username, stats }) => {
                     <div className="bg-gradient-to-br from-[#0052FF] to-[#0040CC] rounded-2xl p-8 mb-6 text-white shadow-xl transform hover:scale-105 transition-transform duration-300">
                         <div className="flex justify-center mb-4">
                             <div className="bg-white/20 p-4 rounded-full backdrop-blur-sm">
-                                <Zap size={40} fill="currentColor" />
+                                <Zap size={40} className="text-yellow-400" fill="currentColor" />
                             </div>
                         </div>
                         <div className="text-5xl font-black mb-2">{data.totalKarma.toLocaleString()}</div>
-                        <div className="text-lg font-medium text-white/80">Karma Points Earned</div>
+                        <div className="text-lg font-medium text-white/80">Spark Points Earned</div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-4 mb-8">

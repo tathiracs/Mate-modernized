@@ -221,7 +221,7 @@ export const UploadView = ({ onBack, onUpload, groups, preSelectedGroupId, lang,
                     </div>
 
                     <Button className="w-full py-4" size="lg" onClick={handleUploadClick} disabled={!selectedFile || isUploading}>
-                        {isUploading ? 'Uploading...' : 'Upload & Earn 150 Karma'}
+                        {isUploading ? 'Uploading...' : 'Upload & Earn 150 Spark Points'}
                     </Button>
                 </div>
             </div>

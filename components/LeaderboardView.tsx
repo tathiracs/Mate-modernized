@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, Globe, School, Star, Trophy, Users } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Globe, School, Star, Trophy, Users, Zap } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { getTopUniversities, getTopUsers } from '../services/userService';
 import { User } from '../types';
@@ -264,7 +264,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({ currentUserUni
               <div className="font-mono font-black text-[#0052FF] dark:text-[#00FF85] text-lg">
                 {user.karma.toLocaleString()}
               </div>
-              <div className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Karma Points</div>
+              <div className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">pts</div>
             </div>
           </div>
         ))}

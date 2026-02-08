@@ -36,7 +36,7 @@ export const TRANSLATIONS = {
     },
     qa: {
       title: "Q&A Board",
-      subtitle: "Help others and earn karma points.",
+      subtitle: "Help others and earn Spark Points.",
       post: "Post Request",
       solved: "Solved",
       responses: "responses",

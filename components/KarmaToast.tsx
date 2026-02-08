@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { Zap } from 'lucide-react';
 import React from 'react';
 
 interface KarmaToastProps {
@@ -23,7 +23,7 @@ export const KarmaToast = React.memo(({ notifications }: KarmaToastProps) => {
                         <div className="relative z-10 flex items-center gap-3">
                             {/* Icon */}
                             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#00FF85] to-[#00CC6A] flex items-center justify-center animate-bounce-subtle">
-                                <Sparkles size={20} className="text-white" fill="white" />
+                                <Zap size={20} className="text-white" fill="white" />
                             </div>
 
                             {/* Content */}
@@ -31,8 +31,9 @@ export const KarmaToast = React.memo(({ notifications }: KarmaToastProps) => {
                                 <div className="font-bold text-gray-900 dark:text-white text-sm">
                                     {notif.text}
                                 </div>
-                                <div className="text-[#00FF85] font-bold text-lg">
-                                    +{notif.points} Karma
+                                <div className="text-[#00FF85] font-bold text-lg flex items-center gap-1">
+                                    <Zap size={14} className="text-yellow-400" fill="currentColor" />
+                                    +{notif.points} Spark Points
                                 </div>
                             </div>
 

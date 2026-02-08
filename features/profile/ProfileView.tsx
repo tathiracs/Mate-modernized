@@ -13,7 +13,8 @@ import {
     Share2,
     Star,
     TrendingUp,
-    Trophy
+    Trophy,
+    Zap
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
@@ -175,8 +176,11 @@ export const ProfileView = ({
 
                             <div className="flex flex-wrap gap-6 justify-center md:justify-start text-sm">
                                 <div className="text-center">
-                                    <div className="font-bold text-xl text-[#FF8A00]">{currentUser.karma.toLocaleString()}</div>
-                                    <div className="text-gray-500">Karma</div>
+                                    <div className="font-bold text-xl text-[#FF8A00] flex items-center gap-1 justify-center">
+                                        <Zap size={16} className="text-yellow-400" fill="currentColor" />
+                                        {currentUser.karma.toLocaleString()}
+                                    </div>
+                                    <div className="text-gray-500">Spark Points</div>
                                 </div>
                             </div>
                         </div>
@@ -327,9 +331,9 @@ export const ProfileView = ({
                             </div>
 
                             <div className="flex justify-between text-xs text-gray-500 font-bold uppercase tracking-wider">
-                                <span>Current: {rankInfo.currentRank.threshold} pts</span>
-                                <span className="text-[#0052FF]">{currentUser.karma} pts</span>
-                                <span>Next: {rankInfo.nextRank.threshold} pts</span>
+                                <span>Current: {rankInfo.currentRank.threshold} Spark Points</span>
+                                <span className="text-[#0052FF]">{currentUser.karma} Spark Points</span>
+                                <span>Next: {rankInfo.nextRank.threshold} Spark Points</span>
                             </div>
                         </div>
                     </div>
@@ -355,8 +359,11 @@ export const ProfileView = ({
                                     )}
                                 </div>
                                 <div className="text-right pt-1">
-                                    <div className="font-black text-[#00FF85] text-lg">+{activity.karma}</div>
-                                    <div className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Karma</div>
+                                    <div className="font-black text-[#00FF85] text-lg flex items-center gap-1 justify-end">
+                                        <Zap size={14} className="text-yellow-400" fill="currentColor" />
+                                        +{activity.karma}
+                                    </div>
+                                    <div className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Spark Points</div>
                                 </div>
                             </div>
                         </div>
@@ -428,7 +435,10 @@ export const ProfileView = ({
                                 <div className="bg-white/5 rounded-xl p-4 border border-white/10 flex items-center gap-3">
                                     <div className="w-10 h-10 rounded-full bg-[#00FF85]/20 flex items-center justify-center text-[#00FF85]">⚡</div>
                                     <div>
-                                        <div className="font-bold text-[#00FF85]">500 Karma</div>
+                                        <div className="font-bold text-[#00FF85] flex items-center gap-1">
+                                            <Zap size={12} className="text-yellow-400" fill="currentColor" />
+                                            500 Spark Points
+                                        </div>
                                         <div className="text-xs text-gray-400">per invite</div>
                                     </div>
                                 </div>
