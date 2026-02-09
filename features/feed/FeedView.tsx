@@ -1,7 +1,7 @@
-import { ExternalLink, Globe, Grid, School, Search, Sparkles, X } from 'lucide-react';
+import { ExternalLink, Globe, School, Search, Sparkles, X } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
-import { AdvancedFilter } from '../../components/AdvancedFilter';
 import { Button } from '../../components/Button';
+import { FilterBar } from '../../components/FilterBar';
 import { MaterialCard } from '../../components/MaterialCard';
 import { Language, TRANSLATIONS } from '../../constants/translations';
 import { performAISearch } from '../../services/geminiService';
@@ -199,35 +199,33 @@ export const FeedView = ({ materials, savedMaterialIds, hasUpvoted, onMaterialCl
                         </div>
                     )}
 
-                    {/* Feed Tabs */}
-                    <div className="flex items-center justify-between mb-6">
-                        <div className="flex gap-4">
+                    {/* Feed Tabs & Filter Bar - RESTUCTURED */}
+                    <div className="flex flex-col gap-4 mb-6">
+                        <div className="flex items-center gap-4 border-b border-gray-200 dark:border-white/10 pb-2">
                             <button
                                 onClick={() => setFeedType('university')}
-                                className={`text-xl font-bold transition-colors flex items-center gap-2 ${feedType === 'university' ? 'text-gray-900 dark:text-white' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'}`}
+                                className={`text-lg font-bold transition-all relative px-2 py-1 ${feedType === 'university' ? 'text-gray-900 dark:text-white' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'}`}
                             >
                                 {userUniversity.split(' ')[0]} {t.feed.hub}
-                                {feedType === 'university' && <span className="w-2 h-2 rounded-full bg-[#00FF85]"></span>}
+                                {feedType === 'university' && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#0052FF] rounded-full"></span>}
                             </button>
                             <button
                                 onClick={() => setFeedType('global')}
-                                className={`text-xl font-bold transition-colors flex items-center gap-2 ${feedType === 'global' ? 'text-gray-900 dark:text-white' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'}`}
+                                className={`text-lg font-bold transition-all relative px-2 py-1 ${feedType === 'global' ? 'text-gray-900 dark:text-white' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'}`}
                             >
                                 {t.feed.global}
-                                {feedType === 'global' && <span className="w-2 h-2 rounded-full bg-[#00FF85]"></span>}
+                                {feedType === 'global' && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#0052FF] rounded-full"></span>}
                             </button>
                         </div>
-                        <div className="flex gap-2">
-                            <AdvancedFilter
-                                options={filterOptions}
-                                activeFilters={activeFilters}
-                                onFilterChange={setActiveFilters}
-                                onClear={clearFilters}
-                            />
-                            <button className="p-2 rounded-lg bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-gray-600 dark:text-gray-300 transition-colors">
-                                <Grid size={20} />
-                            </button>
-                        </div>
+
+                        {/* New Filter Bar */}
+                        <FilterBar
+                            options={filterOptions}
+                            activeFilters={activeFilters}
+                            onFilterChange={setActiveFilters}
+                            onClear={clearFilters}
+                            feedType={feedType}
+                        />
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
