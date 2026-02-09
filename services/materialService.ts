@@ -153,68 +153,54 @@ export const subscribeToMaterials = (onUpdate: (materials: Material[]) => void) 
  */
 export const downloadMaterial = async (material: Material): Promise<void> => {
     try {
-        // 1. Fetch the file as a blob
-        // This avoids opening a new tab and forces a download behavior
-        const response = await fetch(material.downloadUrl);
-        if (!response.ok) throw new Error("Network response was not ok");
+        // Use Firebase Storage SDK to get the blob
+        // This properly handles authentication and CORS
+        const storageRef = ref(storage, material.storagePath || material.downloadUrl);
 
-        const blob = await response.blob();
+        // Get blob using Firebase SDK
+        const { getBlob } = await import('firebase/storage');
+        const blob = await getBlob(storageRef);
+
+        // Create blob URL
         const url = window.URL.createObjectURL(blob);
 
-        // 2. Create a temporary anchor element
+        // Create download link
         const link = document.createElement('a');
         link.href = url;
-
-        // Set filename: use title + file extension
-        // Use the extension from the fileType or infer from MIME type if needed
         const fileExtension = material.fileType || 'file';
         const filename = `${material.title.replace(/[^a-z0-9]/gi, '_')}.${fileExtension}`;
         link.download = filename;
+        link.style.display = 'none';
 
-        // 3. Trigger download
         document.body.appendChild(link);
         link.click();
 
-        // 4. Cleanup
-        document.body.removeChild(link);
-        window.URL.revokeObjectURL(url); // Free up memory
+        // Cleanup
+        setTimeout(() => {
+            document.body.removeChild(link);
+            window.URL.revokeObjectURL(url);
+        }, 100);
 
-        // 5. Increment download count in Firestore (atomic operation)
+        // Increment download count
         const materialRef = doc(db, 'materials', material.id);
         await updateDoc(materialRef, {
             downloads: increment(1)
         });
 
     } catch (error) {
-        console.error('Error downloading material, falling back to direct link:', error);
+        console.error('Error downloading material:', error);
 
-        // Fallback Strategy
-        const type = material.fileType?.toLowerCase();
-        const browserRenderable = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'txt', 'html'];
-
-        if (browserRenderable.includes(type || '')) {
-            // For PDFs/Images, we MUST open in a new tab to ensure they are accessible
-            // if the blob fetch failed (likely CORS). Hidden iframe won't work (silent render).
-            window.open(material.downloadUrl, '_blank');
-        } else {
-            // For Office files/Zips, hidden iframe works perfectly (silent download)
-            const iframe = document.createElement('iframe');
-            iframe.style.display = 'none';
-            iframe.src = material.downloadUrl;
-            document.body.appendChild(iframe);
-            setTimeout(() => document.body.removeChild(iframe), 60000);
-        }
-
-        // Ensure download count is still incremented in fallback case
-        // We do this optimistically here
+        // Increment count even if download fails
         try {
             const materialRef = doc(db, 'materials', material.id);
             await updateDoc(materialRef, {
                 downloads: increment(1)
             });
         } catch (incError) {
-            console.error("Failed to increment download count in fallback:", incError);
+            console.error("Failed to increment download count:", incError);
         }
+
+        throw error;
     }
 };
 

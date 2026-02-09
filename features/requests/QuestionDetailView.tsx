@@ -10,15 +10,17 @@ interface QuestionDetailViewProps {
     onBack: () => void;
     onPostAnswer: () => void;
     currentUser: User;
+    refreshTrigger?: number;
 }
 
-export const QuestionDetailView = ({ question, onBack, onPostAnswer, currentUser }: QuestionDetailViewProps) => {
+export const QuestionDetailView = ({ question, onBack, onPostAnswer, currentUser, refreshTrigger }: QuestionDetailViewProps) => {
     const { handleShare } = useShare();
     const [answers, setAnswers] = useState<Answer[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
         const loadAnswers = async () => {
+            setIsLoading(true);
             try {
                 const fetchedAnswers = await getAnswers(question.id);
                 setAnswers(fetchedAnswers);
@@ -30,7 +32,7 @@ export const QuestionDetailView = ({ question, onBack, onPostAnswer, currentUser
         };
 
         loadAnswers();
-    }, [question.id]);
+    }, [question.id, refreshTrigger]);
 
     return (
         <div className="p-6 md:p-10 max-w-4xl mx-auto animate-fade-in pb-20">

@@ -1,9 +1,8 @@
-import { MessageCircle, Share2, Zap } from 'lucide-react';
+import { MessageCircle, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { AnswerPostModal } from '../../components/AnswerPostModal';
 import { Button } from '../../components/Button';
 import { Language, TRANSLATIONS } from '../../constants/translations';
-import { useShare } from '../../hooks/useShare';
 import { postAnswer } from '../../services/questionService';
 import { Question, User } from '../../types';
 import { QuestionDetailView } from './QuestionDetailView';
@@ -17,10 +16,10 @@ interface RequestsViewProps {
 
 export const RequestsView = ({ requests, onPostRequest, lang, currentUser }: RequestsViewProps) => {
     const t = TRANSLATIONS[lang];
-    const { handleShare } = useShare();
     const [selectedQuestion, setSelectedQuestion] = useState<Question | null>(null);
     const [showAnswerModal, setShowAnswerModal] = useState(false);
     const [viewingQuestion, setViewingQuestion] = useState<Question | null>(null);
+    const [refreshTrigger, setRefreshTrigger] = useState(0);
 
     const handleAnswerClick = (question: Question, e?: React.MouseEvent) => {
         e?.stopPropagation();
@@ -35,29 +34,46 @@ export const RequestsView = ({ requests, onPostRequest, lang, currentUser }: Req
             await postAnswer(selectedQuestion.id, content, currentUser);
             setShowAnswerModal(false);
             setSelectedQuestion(null);
+            // Trigger refresh of answers in QuestionDetailView
+            setRefreshTrigger(prev => prev + 1);
         } catch (error) {
             console.error('Error posting answer:', error);
         }
     };
 
+
     // If viewing a question detail, show that view
     if (viewingQuestion) {
         return (
-            <QuestionDetailView
-                question={viewingQuestion}
-                onBack={() => setViewingQuestion(null)}
-                onPostAnswer={() => handleAnswerClick(viewingQuestion)}
-                currentUser={currentUser}
-            />
+            <>
+                <QuestionDetailView
+                    question={viewingQuestion}
+                    onBack={() => setViewingQuestion(null)}
+                    onPostAnswer={() => handleAnswerClick(viewingQuestion)}
+                    currentUser={currentUser}
+                    refreshTrigger={refreshTrigger}
+                />
+
+                {/* Answer Post Modal */}
+                {showAnswerModal && selectedQuestion && (
+                    <AnswerPostModal
+                        onClose={() => setShowAnswerModal(false)}
+                        onSubmit={handleAnswerSubmit}
+                        questionTitle={selectedQuestion.title}
+                        currentUser={currentUser}
+                    />
+                )}
+            </>
         );
     }
+
 
     return (
         <div className="p-6 md:p-10 max-w-5xl mx-auto animate-fade-in pb-20">
             <div className="flex flex-col md:flex-row justify-between items-end mb-10 gap-4">
                 <div>
                     <h2 className="text-4xl font-bold text-gray-900 dark:text-white mb-2">Q&A Board</h2>
-                    <p className="text-gray-500 dark:text-gray-400 text-lg">Earn Karma by helping others solving their doubts.</p>
+                    <p className="text-gray-500 dark:text-gray-400 text-lg">Earn Spark Points by helping others solving their doubts.</p>
                 </div>
                 <Button onClick={onPostRequest} size="lg" className="shadow-lg shadow-blue-500/20">
                     <span className="mr-2 text-xl">+</span> Post Request
@@ -111,25 +127,15 @@ export const RequestsView = ({ requests, onPostRequest, lang, currentUser }: Req
                         </div>
 
                         <div className="flex items-center justify-between mt-6 pt-4 border-t border-gray-100 dark:border-white/5">
-                            <div className="flex gap-4">
-                                <button
-                                    onClick={(e) => handleAnswerClick(req, e)}
-                                    className="flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-[#0052FF] transition-colors"
-                                >
-                                    <MessageCircle size={18} />
-                                    <span>Answer</span>
-                                </button>
-                                <button
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleShare(req.title, req.description, `${window.location.origin}/request/${req.id}`);
-                                    }}
-                                    className="flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-[#0052FF] transition-colors"
-                                >
-                                    <Share2 size={18} />
-                                    <span>Share</span>
-                                </button>
-                            </div>
+                            <button
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setViewingQuestion(req);
+                                }}
+                                className="text-sm font-medium text-[#0052FF] hover:text-[#0052FF]/80 transition-colors"
+                            >
+                                See More →
+                            </button>
                             <span className="text-xs text-gray-400 font-medium">2 hours ago</span>
                         </div>
                     </div>

@@ -11,9 +11,10 @@ interface MaterialDetailViewProps {
     onShowFlashcards: () => void;
     onShowConceptMap: () => void;
     currentUser: User | null;
+    onDownloadComplete?: () => void;
 }
 
-export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShowFlashcards, onShowConceptMap, currentUser }: MaterialDetailViewProps) => {
+export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShowFlashcards, onShowConceptMap, currentUser, onDownloadComplete }: MaterialDetailViewProps) => {
     const [isDownloading, setIsDownloading] = useState(false);
     const [downloadError, setDownloadError] = useState<string | null>(null);
     const [isLoadingPreview, setIsLoadingPreview] = useState(true);
@@ -59,6 +60,8 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
             setIsDownloading(true);
             setDownloadError(null);
             await downloadMaterial(material);
+            // Trigger callback to refresh material data in parent
+            onDownloadComplete?.();
         } catch (error) {
             console.error('Download failed:', error);
             setDownloadError('Failed to download file. Please try again.');
@@ -88,8 +91,8 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
                                         key={star}
                                         size={20}
                                         className={`cursor-pointer transition-all ${star <= (hoverRating || userRating || 0)
-                                                ? 'fill-yellow-400 text-yellow-400'
-                                                : 'text-gray-300 dark:text-gray-600'
+                                            ? 'fill-yellow-400 text-yellow-400'
+                                            : 'text-gray-300 dark:text-gray-600'
                                             }`}
                                         onMouseEnter={() => setHoverRating(star)}
                                         onClick={() => handleRate(star)}

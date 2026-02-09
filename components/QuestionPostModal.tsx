@@ -64,8 +64,8 @@ export const QuestionPostModal = ({ onClose, onSubmit, currentUser }: QuestionPo
                                 type="button"
                                 onClick={() => setType('question')}
                                 className={`p-4 rounded-xl border-2 transition-all ${type === 'question'
-                                        ? 'border-[#0052FF] bg-[#0052FF]/5 text-[#0052FF]'
-                                        : 'border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-400 hover:border-gray-300'
+                                    ? 'border-[#0052FF] bg-[#0052FF]/5 text-[#0052FF]'
+                                    : 'border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-400 hover:border-gray-300'
                                     }`}
                             >
                                 <div className="font-bold mb-1">Question</div>
@@ -75,8 +75,8 @@ export const QuestionPostModal = ({ onClose, onSubmit, currentUser }: QuestionPo
                                 type="button"
                                 onClick={() => setType('material')}
                                 className={`p-4 rounded-xl border-2 transition-all ${type === 'material'
-                                        ? 'border-[#0052FF] bg-[#0052FF]/5 text-[#0052FF]'
-                                        : 'border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-400 hover:border-gray-300'
+                                    ? 'border-[#0052FF] bg-[#0052FF]/5 text-[#0052FF]'
+                                    : 'border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-400 hover:border-gray-300'
                                     }`}
                             >
                                 <div className="font-bold mb-1">Material Request</div>
@@ -143,7 +143,7 @@ export const QuestionPostModal = ({ onClose, onSubmit, currentUser }: QuestionPo
                     {/* Bounty */}
                     <div>
                         <label htmlFor="bounty" className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">
-                            Bounty (Karma Points)
+                            Bounty (Spark Points)
                         </label>
                         <div className="flex items-center gap-4">
                             <input
@@ -161,7 +161,7 @@ export const QuestionPostModal = ({ onClose, onSubmit, currentUser }: QuestionPo
                             </div>
                         </div>
                         <p className="text-xs text-gray-500 mt-2">
-                            Your current karma: <span className="font-bold text-[#0052FF]">{currentUser.karma}</span>
+                            Your current Spark Points: <span className="font-bold text-[#0052FF]">{currentUser.karma}</span>
                         </p>
                     </div>
 
