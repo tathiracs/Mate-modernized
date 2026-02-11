@@ -1,6 +1,7 @@
-import { ArrowRight, Download, Network, Sparkles, Star, Zap } from 'lucide-react';
+import { ArrowRight, Download, Flag, Network, Sparkles, Star, Zap } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { ReportModal } from '../../components/ReportModal';
 import { downloadMaterial, getUserRating, incrementViewCount, rateMaterial } from '../../services/materialService';
 import { Material, User } from '../../types';
 
@@ -18,6 +19,7 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
     const [isDownloading, setIsDownloading] = useState(false);
     const [downloadError, setDownloadError] = useState<string | null>(null);
     const [isLoadingPreview, setIsLoadingPreview] = useState(true);
+    const [isReportModalOpen, setIsReportModalOpen] = useState(false);
     const hasIncrementedView = useRef(false);
 
     const [userRating, setUserRating] = useState<number | null>(null);
@@ -180,6 +182,14 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
                             Delete Material
                         </Button>
                     )}
+
+                    <Button
+                        variant="ghost"
+                        className="w-full mt-2 text-gray-400 hover:text-red-500 justify-center gap-2"
+                        onClick={() => setIsReportModalOpen(true)}
+                    >
+                        <Flag size={16} /> Report
+                    </Button>
                 </div>
             </div>
 
@@ -231,6 +241,18 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
                     </div>
                 )}
             </div>
+
+            {isReportModalOpen && currentUser && (
+                <ReportModal
+                    targetId={material.id}
+                    targetType="material"
+                    targetContent={material.title}
+                    reportedAuthorId={material.authorId}
+                    reportedAuthorName={material.authorName}
+                    currentUser={currentUser}
+                    onClose={() => setIsReportModalOpen(false)}
+                />
+            )}
         </div>
     );
 };

@@ -40,6 +40,28 @@ export interface User {
   }[];
 }
 
+
+
+export interface Report {
+  id: string;
+  targetId: string; // ID of the material/question/answer
+  targetType: 'material' | 'question' | 'answer';
+  targetContent?: string; // Brief preview text
+
+  // Reported Item Author Details
+  reportedAuthorId: string;
+  reportedAuthorName: string;
+
+  // Reporter Details
+  reporterId: string;
+  reporterName: string;
+
+  reason: string;
+  description?: string;
+  status: 'pending' | 'reviewed' | 'resolved';
+  createdAt: string;
+}
+
 export interface Comment {
   id: string;
   userId: string;

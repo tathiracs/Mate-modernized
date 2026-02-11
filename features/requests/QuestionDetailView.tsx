@@ -1,6 +1,7 @@
-import { ArrowLeft, ArrowUp, CheckCircle, MessageCircle, Share2, Zap } from 'lucide-react';
+import { ArrowLeft, ArrowUp, CheckCircle, Flag, MessageCircle, Share2, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
+import { ReportModal } from '../../components/ReportModal';
 import { useShare } from '../../hooks/useShare';
 import { getAnswers } from '../../services/questionService';
 import { Answer, Question, User } from '../../types';
@@ -17,6 +18,7 @@ export const QuestionDetailView = ({ question, onBack, onPostAnswer, currentUser
     const { handleShare } = useShare();
     const [answers, setAnswers] = useState<Answer[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [reportTarget, setReportTarget] = useState<{ id: string; type: 'question' | 'answer'; content: string; authorId: string; authorName: string } | null>(null);
 
     useEffect(() => {
         const loadAnswers = async () => {
@@ -46,7 +48,7 @@ export const QuestionDetailView = ({ question, onBack, onPostAnswer, currentUser
             </button>
 
             {/* Question Card */}
-            <div className="bg-white dark:bg-[#111] rounded-2xl border border-gray-200 dark:border-white/5 p-8 mb-6">
+            <div className="bg-white dark:bg-[#111] rounded-2xl border border-gray-200 dark:border-white/5 p-8 mb-6 relative group">
                 {/* Header */}
                 <div className="flex items-start justify-between mb-6">
                     <div className="flex-1">
@@ -118,6 +120,20 @@ export const QuestionDetailView = ({ question, onBack, onPostAnswer, currentUser
                             <MessageCircle size={16} className="mr-2" />
                             Post Answer
                         </Button>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-gray-400 hover:text-red-500"
+                            onClick={() => setReportTarget({
+                                id: question.id,
+                                type: 'question',
+                                content: question.title,
+                                authorId: question.authorId,
+                                authorName: question.authorName
+                            })}
+                        >
+                            <Flag size={16} />
+                        </Button>
                     </div>
                 </div>
             </div>
@@ -154,7 +170,7 @@ export const QuestionDetailView = ({ question, onBack, onPostAnswer, currentUser
                             answers.map((answer) => (
                                 <div
                                     key={answer.id}
-                                    className={`bg-white dark:bg-[#111] rounded-2xl border p-6 transition-all ${answer.isAccepted
+                                    className={`bg-white dark:bg-[#111] rounded-2xl border p-6 transition-all relative group ${answer.isAccepted
                                         ? 'border-[#00FF85] bg-[#00FF85]/5'
                                         : 'border-gray-200 dark:border-white/5 hover:border-[#0052FF]/30'
                                         }`}
@@ -177,7 +193,7 @@ export const QuestionDetailView = ({ question, onBack, onPostAnswer, currentUser
                                         </div>
 
                                         {/* Answer Content */}
-                                        <div className="flex-1">
+                                        <div className="flex-1 pr-6">
                                             {answer.isAccepted && (
                                                 <div className="flex items-center gap-2 mb-3">
                                                     <CheckCircle size={16} className="text-[#00FF85]" fill="currentColor" />
@@ -202,25 +218,41 @@ export const QuestionDetailView = ({ question, onBack, onPostAnswer, currentUser
                                                         {answer.authorRole === 'verified_student' ? 'Verified' : answer.authorRole === 'moderator' ? 'Moderator' : 'Student'}
                                                     </span>
                                                 </div>
-                                                {currentUser.id === answer.authorId && (
+                                                <div className="flex items-center gap-2">
                                                     <button
-                                                        onClick={async () => {
-                                                            if (confirm("Delete your answer?")) {
-                                                                try {
-                                                                    const { deleteAnswer } = await import('../../services/questionService');
-                                                                    await deleteAnswer(question.id, answer.id, currentUser.id);
-                                                                    // Ideally update local state, but simple reload or subscription will handle it
-                                                                    setAnswers(prev => prev.filter(a => a.id !== answer.id));
-                                                                } catch (e) {
-                                                                    alert("Failed to delete answer");
-                                                                }
-                                                            }
-                                                        }}
-                                                        className="text-xs text-red-500 hover:text-red-700 font-medium px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-900/10 transition-colors"
+                                                        onClick={() => setReportTarget({
+                                                            id: answer.id,
+                                                            type: 'answer',
+                                                            content: answer.content,
+                                                            authorId: answer.authorId,
+                                                            authorName: answer.authorName
+                                                        })}
+                                                        className="text-xs text-gray-400 hover:text-red-500 font-medium px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-900/10 transition-colors flex items-center gap-1"
+                                                        title="Report Answer"
                                                     >
-                                                        Delete
+                                                        <Flag size={12} /> Report
                                                     </button>
-                                                )}
+
+                                                    {currentUser.id === answer.authorId && (
+                                                        <button
+                                                            onClick={async () => {
+                                                                if (confirm("Delete your answer?")) {
+                                                                    try {
+                                                                        const { deleteAnswer } = await import('../../services/questionService');
+                                                                        await deleteAnswer(question.id, answer.id, currentUser.id);
+                                                                        // Ideally update local state, but simple reload or subscription will handle it
+                                                                        setAnswers(prev => prev.filter(a => a.id !== answer.id));
+                                                                    } catch (e) {
+                                                                        alert("Failed to delete answer");
+                                                                    }
+                                                                }
+                                                            }}
+                                                            className="text-xs text-red-500 hover:text-red-700 font-medium px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-900/10 transition-colors"
+                                                        >
+                                                            Delete
+                                                        </button>
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -230,6 +262,19 @@ export const QuestionDetailView = ({ question, onBack, onPostAnswer, currentUser
                     </div>
                 )
             }
+
+            {/* Report Modal */}
+            {reportTarget && (
+                <ReportModal
+                    targetId={reportTarget.id}
+                    targetType={reportTarget.type}
+                    targetContent={reportTarget.content}
+                    reportedAuthorId={reportTarget.authorId}
+                    reportedAuthorName={reportTarget.authorName}
+                    currentUser={currentUser}
+                    onClose={() => setReportTarget(null)}
+                />
+            )}
         </div >
     );
 };

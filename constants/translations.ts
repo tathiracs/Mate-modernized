@@ -27,6 +27,11 @@ export const TRANSLATIONS = {
       hallOfFame: "Hall of Fame",
       aiSearch: "AI Search"
     },
+    groups: {
+      title: "Study Groups",
+      subtitle: "Collaborate with peers, share resources, and study together.",
+      create: "Create Group"
+    },
     tools: {
       title: "Offline Tools",
       subtitle: "Useful utilities that run 100% offline.",
@@ -97,6 +102,11 @@ export const TRANSLATIONS = {
       quickAsk: "ඉක්මන් ප්‍රශ්න",
       hallOfFame: "කීර්තිමත් ශාලාව",
       aiSearch: "AI සෙවුම"
+    },
+    groups: {
+      title: "පාඩම් කණ්ඩායම්",
+      subtitle: "මිතුරන් සමඟ එකතු වී සම්පත් බෙදාගන්න සහ පාඩම් කරන්න.",
+      create: "කණ්ඩායමක් සාදන්න"
     },
     tools: {
       title: "මෙවලම්",
