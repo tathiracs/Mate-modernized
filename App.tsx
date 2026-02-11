@@ -1,3 +1,4 @@
+import { doc, setDoc, updateDoc } from 'firebase/firestore'; // Temp import
 import React, { lazy, useEffect, useState } from 'react';
 import { LoginView, RegisterView } from './components/Auth';
 import { KarmaToast } from './components/KarmaToast';
@@ -7,6 +8,7 @@ import { QuestionPostModal } from './components/QuestionPostModal';
 import { Sidebar } from './components/Sidebar';
 import { YearReviewStats } from './components/YearInReview';
 import { mockGroups, POINT_SYSTEM } from './constants';
+import { AdminDashboard } from './features/admin/AdminDashboard';
 import { SetupProfileView } from './features/auth/SetupProfileView';
 import { FeedView } from './features/feed';
 import { MaterialDetailView } from './features/materialDetail';
@@ -15,12 +17,16 @@ import { RequestsView } from './features/requests';
 import { ToolsView } from './features/tools/ToolsView';
 import { UploadView } from './features/upload';
 import { useKarma, useLanguage, useTheme } from './hooks';
-import { auth } from './services/firebase';
+import { auth, db } from './services/firebase';
 import { upvoteMaterial } from './services/materialService';
 import { subscribeToQuestions } from './services/questionService';
 import { getSavedMaterials, getYearReviewStats, toggleSavedMaterial } from './services/userService';
 import { Group, Material, Question, User } from './types';
 import { getRankInfo } from './utils';
+
+
+
+{/* Other views... */ }
 
 // Lazy load heavy components
 const StudyBuddy = lazy(() => import('./components/StudyBuddy').then(m => ({ default: m.StudyBuddy })));
@@ -36,8 +42,53 @@ const MateApp = () => {
     const { theme, toggleTheme } = useTheme();
     const { lang, setLang } = useLanguage();
 
+    // TEMPORARY: Seed Admins
+    useEffect(() => {
+        const seedAdmins = async () => {
+            const adminIds = [
+                'xi1RNJJCUkTAQB5URNZSprFaYyI2',
+                'RIH094rOYqTRdbkUSkHyoq1E53x2'
+            ];
+
+            for (const uid of adminIds) {
+                try {
+                    // 1. Create admin doc
+                    await setDoc(doc(db, 'admins', uid), {
+                        createdAt: new Date().toISOString(),
+                        createdBy: 'system_seed'
+                    });
+
+                    // 2. Ensure user role is admin (for UI consistency)
+                    await updateDoc(doc(db, 'users', uid), {
+                        role: 'admin'
+                    });
+
+                    console.log(`✅ Admin seeded: ${uid}`);
+                } catch (e) {
+                    console.error(`❌ Failed to seed admin ${uid}:`, e);
+                }
+            }
+        };
+        seedAdmins();
+    }, []);
+
+
+
     // Global Data from Context
     const { user: userProfile, loading: isLoading, materials } = useData();
+
+    // Check URL for admin route on mount
+    useEffect(() => {
+        if (window.location.pathname === '/admin') {
+            if (userProfile && userProfile.role === 'admin') {
+                setView('admin');
+            } else if (userProfile) {
+                // Logged in but not admin
+                setView('feed');
+                window.history.pushState({}, '', '/');
+            }
+        }
+    }, [userProfile]);
     const { userKarma, notifications, addNotification, resetKarma } = useKarma(userProfile?.karma || 0);
 
     const [questions, setQuestions] = useState<Question[]>([]);
@@ -277,7 +328,15 @@ const MateApp = () => {
 
             <main className="flex-1 h-screen overflow-y-auto relative">
 
-
+                {view === 'admin' && userProfile?.role === 'admin' && (
+                    <AdminDashboard
+                        currentUser={userProfile}
+                        onClose={() => {
+                            setView('feed');
+                            window.history.pushState({}, '', '/');
+                        }}
+                    />
+                )}
 
                 {view === 'feed' && (
                     <FeedView

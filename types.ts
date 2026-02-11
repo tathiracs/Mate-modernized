@@ -4,7 +4,7 @@ export interface User {
   name: string;
   karma: number;
   badges: string[];
-  role: 'student' | 'verified_student' | 'moderator';
+  role: 'student' | 'verified_student' | 'moderator' | 'admin';
   referralCode?: string;
   referralCount?: number;
   unlockedFeatures?: string[];

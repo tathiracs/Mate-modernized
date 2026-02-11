@@ -11,33 +11,39 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      // Check if user document exists in 'admins' collection
+      return isAuthenticated() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Admins collection (Source of Truth for Admin Status)
+    match /admins/{adminId} {
+      allow read: if true; 
+      // TEMPORARY: Allow auth users to write to their own ID to bootstrap (Self-promotion during migration)
+      // In production, this should be: allow write: if false; (or only other admins)
+      allow write: if isAuthenticated() && request.auth.uid == adminId;
+    }
+
     // Users collection
-    // Anyone can read user profiles (needed for leaderboards, author info)
-    // Users can only update their own profile
     match /users/{userId} {
       allow read: if true;
       allow create: if isAuthenticated() && isOwner(userId);
-      allow update: if isAuthenticated() && isOwner(userId);
-      allow delete: if false; // Users shouldn't be deleted directly from client
+      allow update: if isAuthenticated() && (isOwner(userId) || isAdmin());
+      allow delete: if false; 
     }
 
     // Materials collection
-    // Anyone can read materials
-    // Create: Auth users only, must set correct authorId
-    // Update/Delete: Only the author can modify/delete
     match /materials/{materialId} {
       allow read: if true;
       allow create: if isAuthenticated() 
                    && request.resource.data.authorId == request.auth.uid;
       allow update: if isAuthenticated() 
                    && resource.data.authorId == request.auth.uid
-                   // Prevent changing the authorId
                    && request.resource.data.authorId == request.auth.uid; 
+      // ALLOW ADMINS TO DELETE
       allow delete: if isAuthenticated() 
-                   && resource.data.authorId == request.auth.uid;
+                   && (resource.data.authorId == request.auth.uid || isAdmin());
 
-      // Ratings subcollection
-      // Users can only set their own rating
       match /ratings/{userId} {
         allow read: if true;
         allow write: if isAuthenticated() && isOwner(userId);
@@ -45,49 +51,41 @@ service cloud.firestore {
     }
 
     // Groups collection
-    // Read: Public
-    // Create: Auth users
-    // Update: Only group creator (would need admin field, valid for now for basic demo)
     match /groups/{groupId} {
       allow read: if true;
       allow create: if isAuthenticated();
-      // For now, allow any auth user to join (update members), 
-      // ideally we'd have a separate members subcollection or array logic
       allow update: if isAuthenticated(); 
     }
 
-    // Questions collection (formerly requests)
-    // Read: Public
-    // Create: Auth users
-    // Update/Delete: Requester only
+    // Questions collection
     match /questions/{questionId} {
       allow read: if true;
       allow create: if isAuthenticated();
+      // ALLOW ADMINS TO DELETE
       allow update, delete: if isAuthenticated() 
-                           && resource.data.authorId == request.auth.uid;
+                           && (resource.data.authorId == request.auth.uid || isAdmin());
       
       // Answers subcollection
       match /answers/{answerId} {
         allow read: if true;
         allow create: if isAuthenticated();
+        // ALLOW ADMINS TO DELETE
         allow update, delete: if isAuthenticated() 
-                             && resource.data.authorId == request.auth.uid;
+                             && (resource.data.authorId == request.auth.uid || isAdmin());
       }
     }
 
     // Activity Logs
-    // Users can read/write their own logs
     match /activity/{logId} {
       allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
       allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
     }
 
     // Reports collection
-    // Create: Any auth user can submit a report
-    // Read/Update/Delete: Deny all (only admins via dashboard - future scope)
     match /reports/{reportId} {
       allow create: if isAuthenticated();
-      allow read, update, delete: if false; 
+      allow read: if isAuthenticated(); 
+      allow update, delete: if isAdmin(); 
     }
   }
 }
