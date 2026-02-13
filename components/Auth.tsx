@@ -63,6 +63,8 @@ export const RegisterView: React.FC<AuthProps> = React.memo(({ onSuccess, onSwit
   });
   const [studentType, setStudentType] = useState<'school' | 'university'>('university');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [isEduEmail, setIsEduEmail] = useState(false);
   const [passwordStrength, setPasswordStrength] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
@@ -140,7 +142,7 @@ export const RegisterView: React.FC<AuthProps> = React.memo(({ onSuccess, onSwit
       if (studentType === 'university') return formData.university && formData.major && formData.year;
       return formData.school && formData.grade;
     }
-    if (step === 3) return formData.password && passwordStrength >= 3 && agreedToTerms;
+    if (step === 3) return formData.password && confirmPassword && formData.password === confirmPassword && passwordStrength >= 3 && agreedToTerms;
     return false;
   };
 
@@ -492,6 +494,34 @@ export const RegisterView: React.FC<AuthProps> = React.memo(({ onSuccess, onSwit
                       <Check size={14} /> One number
                     </div>
                   </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Confirm Password</label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                    <input
+                      type={showConfirmPassword ? "text" : "password"}
+                      required
+                      value={confirmPassword}
+                      onChange={e => setConfirmPassword(e.target.value)}
+                      className={`w-full bg-gray-50 dark:bg-[#111] border text-gray-900 dark:text-white pl-10 pr-12 py-3 rounded-xl focus:outline-none focus:ring-2 transition-all ${confirmPassword && formData.password !== confirmPassword ? 'border-red-500 focus:ring-red-500/50' : confirmPassword && formData.password === confirmPassword ? 'border-[#00FF85]/50 focus:ring-[#00FF85]/50' : 'border-gray-200 dark:border-white/10 focus:ring-[#0052FF]/50'}`}
+                      placeholder="••••••••"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-white"
+                    >
+                      {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                  {confirmPassword && formData.password !== confirmPassword && (
+                    <p className="text-xs text-red-500">Passwords do not match</p>
+                  )}
+                  {confirmPassword && formData.password === confirmPassword && (
+                    <p className="text-xs text-[#00FF85] flex items-center gap-1"><Check size={12} /> Passwords match</p>
+                  )}
                 </div>
 
                 <div
