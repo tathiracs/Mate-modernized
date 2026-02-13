@@ -23,16 +23,16 @@ interface AuthProps {
 }
 
 const universities = [
-  "Stanford University",
-  "MIT",
-  "Harvard University",
-  "University of California, Berkeley",
-  "University of Toronto",
-  "Imperial College London",
-  "ETH Zurich",
-  "Oxford University",
-  "Cambridge University",
-  "Yale University"
+  "APIIT",
+  "NSBM",
+  "SLIIT"
+];
+
+const schools = [
+  "Ananda College",
+  "Bandaranayake College",
+  "Nalanda College",
+  "Royal College"
 ];
 
 const majors = [
@@ -56,14 +56,18 @@ export const RegisterView: React.FC<AuthProps> = React.memo(({ onSuccess, onSwit
     university: '',
     major: '',
     year: '',
+    school: '',
+    grade: '',
     password: '',
     interests: [] as string[]
   });
+  const [studentType, setStudentType] = useState<'school' | 'university'>('university');
   const [showPassword, setShowPassword] = useState(false);
   const [isEduEmail, setIsEduEmail] = useState(false);
   const [passwordStrength, setPasswordStrength] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [uniSuggestions, setUniSuggestions] = useState<string[]>([]);
+  const [schoolSuggestions, setSchoolSuggestions] = useState<string[]>([]);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   const interestOptions = [
@@ -73,7 +77,7 @@ export const RegisterView: React.FC<AuthProps> = React.memo(({ onSuccess, onSwit
 
   // Email validation effect
   useEffect(() => {
-    setIsEduEmail(formData.email.includes('.edu') || formData.email.includes('.ac.'));
+    setIsEduEmail(formData.email.includes('@'));
   }, [formData.email]);
 
   // Password strength effect
@@ -91,10 +95,20 @@ export const RegisterView: React.FC<AuthProps> = React.memo(({ onSuccess, onSwit
   const handleUniChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setFormData({ ...formData, university: val });
-    if (val.length > 1) {
+    if (val.length > 0) {
       setUniSuggestions(universities.filter(u => u.toLowerCase().includes(val.toLowerCase())));
     } else {
       setUniSuggestions([]);
+    }
+  };
+
+  const handleSchoolChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setFormData({ ...formData, school: val });
+    if (val.length > 0) {
+      setSchoolSuggestions(schools.filter(s => s.toLowerCase().includes(val.toLowerCase())));
+    } else {
+      setSchoolSuggestions([]);
     }
   };
 
@@ -122,7 +136,10 @@ export const RegisterView: React.FC<AuthProps> = React.memo(({ onSuccess, onSwit
 
   const canProceed = () => {
     if (step === 1) return formData.name && formData.email && isEduEmail;
-    if (step === 2) return formData.university && formData.major && formData.year;
+    if (step === 2) {
+      if (studentType === 'university') return formData.university && formData.major && formData.year;
+      return formData.school && formData.grade;
+    }
     if (step === 3) return formData.password && passwordStrength >= 3 && agreedToTerms;
     return false;
   };
@@ -231,12 +248,12 @@ export const RegisterView: React.FC<AuthProps> = React.memo(({ onSuccess, onSwit
                       required
                       value={formData.email}
                       onChange={e => setFormData({ ...formData, email: e.target.value })}
-                      placeholder="alex@stanford.edu"
+                      placeholder="alex@example.com"
                       className={`w-full bg-gray-50 dark:bg-[#111] border text-gray-900 dark:text-white pl-10 pr-4 py-3 rounded-xl focus:outline-none focus:ring-2 transition-all ${isEduEmail ? 'border-[#00FF85]/50 focus:ring-[#00FF85]/50' : 'border-gray-200 dark:border-white/10 focus:ring-[#0052FF]/50'}`}
                     />
                   </div>
                   {!isEduEmail && formData.email && (
-                    <p className="text-xs text-[#FF8A00]">Please use your .edu or .ac email for verification</p>
+                    <p className="text-xs text-[#FF8A00]">Please enter a valid email address</p>
                   )}
                 </div>
               </>
@@ -245,71 +262,161 @@ export const RegisterView: React.FC<AuthProps> = React.memo(({ onSuccess, onSwit
             {/* Step 2: Academic Info */}
             {step === 2 && (
               <>
-                <div className="space-y-1 relative">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">University / College</label>
-                  <div className="relative">
-                    <School className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                    <input
-                      type="text"
-                      required
-                      value={formData.university}
-                      onChange={handleUniChange}
-                      placeholder="Search your school..."
-                      className="w-full bg-gray-50 dark:bg-[#111] border border-gray-200 dark:border-white/10 text-gray-900 dark:text-white pl-10 pr-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0052FF]/50 transition-all"
-                    />
+                {/* Student Type Toggle */}
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">I am a</label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setStudentType('school')}
+                      className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl border text-sm font-semibold transition-all duration-300 ${studentType === 'school'
+                        ? 'bg-[#0052FF] text-white border-[#0052FF] shadow-lg shadow-blue-500/20'
+                        : 'bg-gray-50 dark:bg-white/5 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-white/10 hover:border-[#0052FF]/50'
+                        }`}
+                    >
+                      <School size={18} />
+                      School Student
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStudentType('university')}
+                      className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl border text-sm font-semibold transition-all duration-300 ${studentType === 'university'
+                        ? 'bg-[#0052FF] text-white border-[#0052FF] shadow-lg shadow-blue-500/20'
+                        : 'bg-gray-50 dark:bg-white/5 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-white/10 hover:border-[#0052FF]/50'
+                        }`}
+                    >
+                      <BookOpen size={18} />
+                      University Student
+                    </button>
                   </div>
-                  {uniSuggestions.length > 0 && (
-                    <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-white/10 rounded-xl shadow-xl z-20 max-h-48 overflow-y-auto">
-                      {uniSuggestions.map(uni => (
-                        <div
-                          key={uni}
-                          onClick={() => { setFormData({ ...formData, university: uni }); setUniSuggestions([]); }}
-                          className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-white/5 cursor-pointer text-sm text-gray-700 dark:text-gray-200"
-                        >
-                          {uni}
+                </div>
+
+                {/* School Student Fields */}
+                {studentType === 'school' && (
+                  <>
+                    <div className="space-y-1 relative">
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300">School Name</label>
+                      <div className="relative">
+                        <School className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                        <input
+                          type="text"
+                          required
+                          value={formData.school}
+                          onChange={handleSchoolChange}
+                          placeholder="Search your school..."
+                          className="w-full bg-gray-50 dark:bg-[#111] border border-gray-200 dark:border-white/10 text-gray-900 dark:text-white pl-10 pr-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0052FF]/50 transition-all"
+                        />
+                      </div>
+                      {schoolSuggestions.length > 0 && (
+                        <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-white/10 rounded-xl shadow-xl z-20 max-h-48 overflow-y-auto">
+                          {schoolSuggestions.map(s => (
+                            <div
+                              key={s}
+                              onClick={() => { setFormData({ ...formData, school: s }); setSchoolSuggestions([]); }}
+                              className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-white/5 cursor-pointer text-sm text-gray-700 dark:text-gray-200"
+                            >
+                              {s}
+                            </div>
+                          ))}
                         </div>
-                      ))}
+                      )}
                     </div>
-                  )}
-                </div>
 
-                <div className="space-y-1">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Major / Field of Study</label>
-                  <div className="relative">
-                    <BookOpen className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                    <select
-                      required
-                      value={formData.major}
-                      onChange={e => setFormData({ ...formData, major: e.target.value })}
-                      className="w-full bg-gray-50 dark:bg-[#111] border border-gray-200 dark:border-white/10 text-gray-900 dark:text-white pl-10 pr-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0052FF]/50 transition-all appearance-none"
-                    >
-                      <option value="">Select your major...</option>
-                      {majors.map(major => (
-                        <option key={major} value={major}>{major}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
+                    <div className="space-y-1">
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Grade</label>
+                      <div className="relative">
+                        <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                        <select
+                          required
+                          value={formData.grade}
+                          onChange={e => setFormData({ ...formData, grade: e.target.value })}
+                          className="w-full bg-gray-50 dark:bg-[#111] border border-gray-200 dark:border-white/10 text-gray-900 dark:text-white pl-10 pr-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0052FF]/50 transition-all appearance-none"
+                        >
+                          <option value="">Select grade...</option>
+                          <option value="grade-6">Grade 6</option>
+                          <option value="grade-7">Grade 7</option>
+                          <option value="grade-8">Grade 8</option>
+                          <option value="grade-9">Grade 9</option>
+                          <option value="grade-10">Grade 10</option>
+                          <option value="grade-11">Grade 11</option>
+                          <option value="grade-12">Grade 12</option>
+                          <option value="grade-13">Grade 13</option>
+                        </select>
+                      </div>
+                    </div>
+                  </>
+                )}
 
-                <div className="space-y-1">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Academic Year</label>
-                  <div className="relative">
-                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                    <select
-                      required
-                      value={formData.year}
-                      onChange={e => setFormData({ ...formData, year: e.target.value })}
-                      className="w-full bg-gray-50 dark:bg-[#111] border border-gray-200 dark:border-white/10 text-gray-900 dark:text-white pl-10 pr-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0052FF]/50 transition-all appearance-none"
-                    >
-                      <option value="">Select year...</option>
-                      <option value="freshman">Freshman (1st Year)</option>
-                      <option value="sophomore">Sophomore (2nd Year)</option>
-                      <option value="junior">Junior (3rd Year)</option>
-                      <option value="senior">Senior (4th Year)</option>
-                      <option value="graduate">Graduate Student</option>
-                    </select>
-                  </div>
-                </div>
+                {/* University Student Fields */}
+                {studentType === 'university' && (
+                  <>
+                    <div className="space-y-1 relative">
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300">University / College</label>
+                      <div className="relative">
+                        <School className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                        <input
+                          type="text"
+                          required
+                          value={formData.university}
+                          onChange={handleUniChange}
+                          placeholder="Search your university..."
+                          className="w-full bg-gray-50 dark:bg-[#111] border border-gray-200 dark:border-white/10 text-gray-900 dark:text-white pl-10 pr-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0052FF]/50 transition-all"
+                        />
+                      </div>
+                      {uniSuggestions.length > 0 && (
+                        <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-white/10 rounded-xl shadow-xl z-20 max-h-48 overflow-y-auto">
+                          {uniSuggestions.map(uni => (
+                            <div
+                              key={uni}
+                              onClick={() => { setFormData({ ...formData, university: uni }); setUniSuggestions([]); }}
+                              className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-white/5 cursor-pointer text-sm text-gray-700 dark:text-gray-200"
+                            >
+                              {uni}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Major / Field of Study</label>
+                      <div className="relative">
+                        <BookOpen className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                        <select
+                          required
+                          value={formData.major}
+                          onChange={e => setFormData({ ...formData, major: e.target.value })}
+                          className="w-full bg-gray-50 dark:bg-[#111] border border-gray-200 dark:border-white/10 text-gray-900 dark:text-white pl-10 pr-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0052FF]/50 transition-all appearance-none"
+                        >
+                          <option value="">Select your major...</option>
+                          {majors.map(major => (
+                            <option key={major} value={major}>{major}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Academic Year</label>
+                      <div className="relative">
+                        <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                        <select
+                          required
+                          value={formData.year}
+                          onChange={e => setFormData({ ...formData, year: e.target.value })}
+                          className="w-full bg-gray-50 dark:bg-[#111] border border-gray-200 dark:border-white/10 text-gray-900 dark:text-white pl-10 pr-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0052FF]/50 transition-all appearance-none"
+                        >
+                          <option value="">Select year...</option>
+                          <option value="freshman">Freshman (1st Year)</option>
+                          <option value="sophomore">Sophomore (2nd Year)</option>
+                          <option value="junior">Junior (3rd Year)</option>
+                          <option value="senior">Senior (4th Year)</option>
+                          <option value="graduate">Graduate Student</option>
+                        </select>
+                      </div>
+                    </div>
+                  </>
+                )}
 
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Interests (Optional)</label>
