@@ -1,6 +1,5 @@
-import { doc, setDoc, updateDoc } from 'firebase/firestore'; // Temp import
-import React, { lazy, useEffect, useState } from 'react';
-import { LoginView, RegisterView } from './components/Auth';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { LoginView } from './components/Auth';
 import { KarmaToast } from './components/KarmaToast';
 import { LeaderboardView } from './components/LeaderboardView';
 import { LogoutConfirmModal } from './components/LogoutConfirmModal';
@@ -17,16 +16,12 @@ import { RequestsView } from './features/requests';
 import { ToolsView } from './features/tools/ToolsView';
 import { UploadView } from './features/upload';
 import { useKarma, useLanguage, useTheme } from './hooks';
-import { auth, db } from './services/firebase';
-import { upvoteMaterial } from './services/materialService';
-import { subscribeToQuestions } from './services/questionService';
+import { getMaterial, upvoteMaterial } from './services/materialService';
+import { getQuestions } from './services/questionService';
 import { getSavedMaterials, getYearReviewStats, toggleSavedMaterial } from './services/userService';
 import { Group, Material, Question, User } from './types';
 import { getRankInfo } from './utils';
 
-
-
-{/* Other views... */ }
 
 // Lazy load heavy components
 const StudyBuddy = lazy(() => import('./components/StudyBuddy').then(m => ({ default: m.StudyBuddy })));
@@ -42,40 +37,11 @@ const MateApp = () => {
     const { theme, toggleTheme } = useTheme();
     const { lang, setLang } = useLanguage();
 
-    // TEMPORARY: Seed Admins
-    useEffect(() => {
-        const seedAdmins = async () => {
-            const adminIds = [
-                'xi1RNJJCUkTAQB5URNZSprFaYyI2',
-                'RIH094rOYqTRdbkUSkHyoq1E53x2'
-            ];
-
-            for (const uid of adminIds) {
-                try {
-                    // 1. Create admin doc
-                    await setDoc(doc(db, 'admins', uid), {
-                        createdAt: new Date().toISOString(),
-                        createdBy: 'system_seed'
-                    });
-
-                    // 2. Ensure user role is admin (for UI consistency)
-                    await updateDoc(doc(db, 'users', uid), {
-                        role: 'admin'
-                    });
-
-                    console.log(`✅ Admin seeded: ${uid}`);
-                } catch (e) {
-                    console.error(`❌ Failed to seed admin ${uid}:`, e);
-                }
-            }
-        };
-        seedAdmins();
-    }, []);
-
-
-
     // Global Data from Context
-    const { user: userProfile, loading: isLoading, materials } = useData();
+    const {
+        user: userProfile, loading: isLoading, materials, error, isAuthenticated,
+        needsProfileSetup, identity, refreshUser, refreshMaterials, signOut
+    } = useData();
 
     // Check URL for admin route on mount
     useEffect(() => {
@@ -116,9 +82,14 @@ const MateApp = () => {
 
     useEffect(() => {
         if (showYearReview && userProfile) {
-            getYearReviewStats(userProfile.id, userProfile.karma).then(setYearReviewStats);
+            getYearReviewStats(userProfile.id).then(setYearReviewStats).catch(err => console.error('Failed to load year review', err));
         }
     }, [showYearReview, userProfile]);
+
+    useEffect(() => {
+        if (!userProfile) return;
+        setHasUpvoted(Object.fromEntries(materials.map(material => [material.id, material.upvotedBy?.includes(userProfile.id) || false])));
+    }, [materials, userProfile?.id]);
 
     const handleLike = async (id: string, e: React.MouseEvent) => {
         e.stopPropagation();
@@ -127,14 +98,8 @@ const MateApp = () => {
         try {
             // Optimistically update UI
             setHasUpvoted(prev => ({ ...prev, [id]: true }));
-            // Note: materials in context are read-only (immutable-ish), updating them locally in feed view 
-            // is tricky if we don't have a setMaterials in context exposed properly, 
-            // but we rely on real-time subscription in DataContext to update materials eventually.
-            // For now, optimistic update might not reflect in 'materials' array from context immediately 
-            // unless we update it. But FeedView uses 'materials' prop. 
-
-            // Update Firestore 
             await upvoteMaterial(id, userProfile.id);
+            await Promise.all([refreshMaterials(), refreshUser()]);
 
         } catch (error) {
             console.error("Error liking:", error);
@@ -144,17 +109,19 @@ const MateApp = () => {
 
     // Load saved materials when user logs in
     useEffect(() => {
+        let cancelled = false;
         const loadSavedMaterials = async () => {
             if (userProfile?.id) {
                 try {
                     const savedIds = await getSavedMaterials(userProfile.id);
-                    setSavedMaterialIds(new Set(savedIds));
+                    if (!cancelled) setSavedMaterialIds(new Set(savedIds));
                 } catch (error) {
                     console.error("Error loading saved materials:", error);
                 }
             }
         };
-        loadSavedMaterials();
+        void loadSavedMaterials();
+        return () => { cancelled = true; };
     }, [userProfile?.id]);
 
     const handleSave = async (materialId: string, e: React.MouseEvent) => {
@@ -177,7 +144,12 @@ const MateApp = () => {
         });
 
         try {
-            await toggleSavedMaterial(userProfile.id, materialId);
+            const saved = await toggleSavedMaterial(userProfile.id, materialId);
+            setSavedMaterialIds(prev => {
+                const next = new Set(prev);
+                if (saved) next.add(materialId); else next.delete(materialId);
+                return next;
+            });
         } catch (error) {
             console.error("Error saving material:", error);
             // Revert on error
@@ -211,25 +183,49 @@ const MateApp = () => {
     }, [userProfile, isLoading, view]);
 
 
-    // Subscribe to questions (Keep local for now, or move to context later)
-    useEffect(() => {
-        if (!userProfile) return;
-        const unsubscribe = subscribeToQuestions((newQuestions) => {
-            setQuestions(newQuestions);
-        });
-        return () => unsubscribe();
-    }, [userProfile]);
+    const currentUserId = useRef(userProfile?.id);
+    currentUserId.current = userProfile?.id;
+    const refreshQuestions = useCallback(async () => {
+        const id = currentUserId.current;
+        if (!id) return;
+        const data = await getQuestions();
+        if (currentUserId.current === id) setQuestions(data);
+    }, []);
 
-    const handleProfileComplete = (newProfile: User) => {
-        // Refresh handled by context automatically via auth change usually, 
-        // but we might need to force refresh if profile setup creates user doc after auth.
-        // For now, assuming context updates.
+    useEffect(() => {
+        setQuestions([]);
+        setHasUpvoted({});
+        setSavedMaterialIds(new Set());
+        setSelectedMaterial(null);
+        setShowStudyBuddy(false);
+        setShowFlashcards(false);
+        setShowConceptMap(false);
+        setShowQuestionModal(false);
+        setShowYearReview(false);
+        setYearReviewStats(undefined);
+        if (!userProfile) return;
+        let pending = false;
+        const refresh = async () => {
+            if (pending) return;
+            pending = true;
+            try { await refreshQuestions(); }
+            catch (err) { console.error('Failed to load questions', err); }
+            finally { pending = false; }
+        };
+        void refresh();
+        const timer = window.setInterval(refresh, 30000);
+        return () => window.clearInterval(timer);
+    }, [userProfile?.id, refreshQuestions]);
+
+    const handleProfileComplete = async (_newProfile: User) => {
+        await refreshUser();
         setView('feed');
     };
 
-    const handleUpload = (groupId: string) => {
+    const handleUpload = async (_groupId: string) => {
         addNotification("Upload Successful", POINT_SYSTEM.UPLOAD);
         setView('feed');
+        await Promise.all([refreshMaterials(), refreshUser()]);
     };
 
     const handlePostRequest = () => {
@@ -255,10 +251,12 @@ const MateApp = () => {
                 data.type,
                 userProfile
             );
+            await Promise.all([refreshQuestions(), refreshUser()]);
             addNotification('Question Posted!', 0);
             setShowQuestionModal(false);
         } catch (error) {
             console.error('Error posting question:', error);
+            throw error;
         }
     };
 
@@ -283,9 +281,11 @@ const MateApp = () => {
 
     const handleLogout = async () => {
         try {
-            await auth.signOut();
+            await signOut();
         } catch (error) {
             console.error("Error signing out:", error);
+            addNotification("Sign-out failed. Please try again.", 0);
+            return;
         }
         // State reset handled by view change and context update
         resetKarma(0);
@@ -296,21 +296,9 @@ const MateApp = () => {
     // Views rendering
     if (isLoading) return <div className="flex items-center justify-center h-screen bg-background-light dark:bg-[#050505] text-gray-900 dark:text-white">Loading...</div>;
 
-    // Auth Views
-    if (!userProfile && view === 'login') return <LoginView onSuccess={() => { }} onSwitchMode={() => setView('register')} />;
-    if (!userProfile && view === 'register') return <RegisterView onSuccess={() => { }} onSwitchMode={() => setView('login')} />;
-
-    // Setup Profile (if logged in but no profile - rare if context handles it well)
-    // Actually Context returns null user if no profile found.
-    // If auth.currentUser exists but userProfile is null? 
-    // The DataContext sets user to null if no profile. 
-    // We need to handle "Authenticated but no Profile" state.
-    // DataContext currently sets loading=false if user is missing.
-    // So if auth is valid but profile missing -> user is null.
-    // We need to know if auth is valid. 
-    // Let's rely on standard flow: Login -> Setup.
-
-    if (view === 'setup_profile') return <SetupProfileView user={auth.currentUser} onComplete={handleProfileComplete} />;
+    if (error) return <div role="alert" className="p-10 text-center space-y-4"><p>{error}</p><button onClick={() => void refreshUser()}>Retry</button>{isAuthenticated && <button className="ml-4" onClick={handleLogout}>Sign out</button>}</div>;
+    if (isAuthenticated && needsProfileSetup) return <SetupProfileView identity={identity} onComplete={handleProfileComplete} />;
+    if (!userProfile) return <LoginView onSuccess={() => {}} onSwitchMode={() => setView('register')} />;
 
     return (
         <div className={`min-h-screen bg-background-light dark:bg-[#050505] text-gray-900 dark:text-white flex transition-colors duration-300 font-sans`}>
@@ -392,6 +380,7 @@ const MateApp = () => {
                 {view === 'requests' && (
                     <RequestsView
                         requests={questions}
+                        onRefresh={refreshQuestions}
                         onPostRequest={handlePostRequest}
                         lang={lang}
                         currentUser={userProfile!}
@@ -401,6 +390,7 @@ const MateApp = () => {
             </main>
 
             {/* Overlays / Modals */}
+            <Suspense fallback={<div className="fixed inset-0 z-[70] bg-white/90 dark:bg-black/90 flex items-center justify-center">Loading...</div>}>
             <KarmaToast notifications={notifications} />
 
             {showLogoutConfirm && (
@@ -419,15 +409,10 @@ const MateApp = () => {
                     onShowFlashcards={() => setShowFlashcards(true)}
                     onShowConceptMap={() => setShowConceptMap(true)}
                     currentUser={userProfile}
-                    onDownloadComplete={() => {
-                        // Small delay to ensure Firestore real-time update has propagated
-                        setTimeout(() => {
-                            // Refresh the selected material with updated data from materials array
-                            const updatedMaterial = materials.find(m => m.id === selectedMaterial.id);
-                            if (updatedMaterial) {
-                                setSelectedMaterial(updatedMaterial);
-                            }
-                        }, 500);
+                    onDownloadComplete={async () => {
+                        const updated = await getMaterial(selectedMaterial.id);
+                        setSelectedMaterial(updated);
+                        await refreshMaterials();
                     }}
                 />
             )}
@@ -472,6 +457,8 @@ const MateApp = () => {
                     currentMaterial={selectedMaterial || undefined}
                 />
             )}
+
+            </Suspense>
 
             {/* Floating Action Button - Study Timer */}
             <button

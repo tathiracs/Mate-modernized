@@ -1,117 +1,134 @@
-import { onAuthStateChanged } from 'firebase/auth';
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { auth } from '../services/firebase';
+import { useAuthContext } from '@asgardeo/auth-react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { ApiError, initApiClient } from '../services/apiClient';
+import { getMaterials } from '../services/materialService';
 import { secureStorage } from '../services/secureStorage';
-import { getUserProfile } from '../services/userService';
+import { getEnhancedUserProfile } from '../services/userService';
 import { Material, User } from '../types';
 
 interface DataContextType {
     user: User | null;
     loading: boolean;
+    error: string | null;
+    isAuthenticated: boolean;
+    needsProfileSetup: boolean;
+    identity: { name: string; email: string };
     refreshUser: () => Promise<void>;
-    // Cache for AI results
-    aiCache: Record<string, any>;
-    setAiCacheItem: (key: string, data: any) => void;
-    getAiCacheItem: (key: string) => any;
+    aiCache: Record<string, unknown>;
+    setAiCacheItem: (key: string, data: unknown) => void;
+    getAiCacheItem: (key: string) => unknown;
     materials: Material[];
+    refreshMaterials: () => Promise<void>;
+    signOut: () => Promise<void>;
 }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
 
 export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const { state, getAccessToken, signOut: sdkSignOut, error: authError } = useAuthContext();
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
-    const [aiCache, setAiCache] = useState<Record<string, any>>({});
-
+    const [error, setError] = useState<string | null>(null);
+    const [needsProfileSetup, setNeedsProfileSetup] = useState(false);
+    const [aiCache, setAiCache] = useState<Record<string, unknown>>({});
     const [materials, setMaterials] = useState<Material[]>([]);
+    const sessionKey = state.isAuthenticated ? state.sub || 'authenticated' : '';
+    const activeSession = useRef(sessionKey);
+    activeSession.current = sessionKey;
+    const tokenProvider = useRef(getAccessToken);
+    tokenProvider.current = getAccessToken;
 
-    // Load initial state from Secure Storage (Cookies/Local)
+    const clearSession = useCallback(() => {
+        setUser(null);
+        setMaterials([]);
+        setAiCache({});
+        setNeedsProfileSetup(false);
+        setError(null);
+        secureStorage.removeCookie('mate_user_session');
+        secureStorage.removeItem('mate_feed_cache');
+        secureStorage.removeItem('mate_ai_cache');
+    }, []);
+
     useEffect(() => {
-        const cachedUser = secureStorage.getCookie<User>('mate_user_session');
-        const cachedAi = secureStorage.getItem<Record<string, any>>('mate_ai_cache');
-        const cachedMaterials = secureStorage.getItem<Material[]>('mate_feed_cache');
+        initApiClient(state.isAuthenticated ? () => tokenProvider.current() : null);
+        return () => initApiClient(null);
+    }, [sessionKey]);
 
-        if (cachedUser) {
-            setUser(cachedUser);
-            // Don't set loading to false yet, wait for Auth check to confirm valid token
-        }
-        if (cachedAi) {
-            setAiCache(cachedAi);
-        }
-        if (cachedMaterials) {
-            setMaterials(cachedMaterials);
+    const refreshUser = useCallback(async () => {
+        const session = activeSession.current;
+        if (!session) return;
+        setError(null);
+        try {
+            const profile = await getEnhancedUserProfile();
+            if (activeSession.current !== session) return;
+            setUser(profile);
+            setNeedsProfileSetup(false);
+        } catch (err) {
+            if (activeSession.current !== session) return;
+            if (err instanceof ApiError && err.status === 404) {
+                setUser(null);
+                setNeedsProfileSetup(true);
+            } else {
+                setError(err instanceof Error ? err.message : 'Failed to load your profile.');
+            }
+        } finally {
+            if (activeSession.current === session) setLoading(false);
         }
     }, []);
 
-    // Monitor Auth State
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-            if (firebaseUser) {
-                // User is signed in.
-                if (user?.id === firebaseUser.uid) {
-                    setLoading(false); // Already have user data
-                    return;
-                }
+        clearSession();
+        if (state.isLoading) return;
+        if (!sessionKey) { setLoading(false); return; }
+        setLoading(true);
+        void refreshUser();
+    }, [sessionKey, state.isLoading, clearSession, refreshUser]);
 
-                // Fetch fresh profile
-                try {
-                    const profile = await getUserProfile(firebaseUser.uid);
-                    if (profile) {
-                        setUser(profile);
-                        secureStorage.setCookie('mate_user_session', profile, 7); // Cache for 7 days
-                    }
-                } catch (error) {
-                    console.error("Failed to fetch user profile", error);
-                }
-            } else {
-                // User is signed out.
-                setUser(null);
-                secureStorage.removeCookie('mate_user_session');
-            }
-            setLoading(false);
-        });
+    const refreshMaterials = useCallback(async () => {
+        const session = activeSession.current;
+        if (!session) return;
+        const data = await getMaterials();
+        if (activeSession.current === session) setMaterials(data);
+    }, []);
 
-        return () => unsubscribe();
-    }, [user?.id]);
-
-    // Feed Subscription (Managed globally to avoid refetching)
     useEffect(() => {
-        if (!user) return; // Only fetch feed if logged in
+        if (!user) return;
+        let cancelled = false;
+        let pending = false;
+        const refresh = async () => {
+            if (pending || cancelled) return;
+            pending = true;
+            try { await refreshMaterials(); }
+            catch (err) { if (!cancelled) console.error('Failed to load materials', err); }
+            finally { pending = false; }
+        };
+        void refresh();
+        const timer = window.setInterval(refresh, 30000);
+        return () => { cancelled = true; window.clearInterval(timer); };
+    }, [user?.id, refreshMaterials]);
 
-        // Dynamic import to avoid circular dep issues if any
-        import('../services/materialService').then(({ subscribeToMaterials }) => {
-            const unsubscribe = subscribeToMaterials((newMaterials) => {
-                setMaterials(newMaterials);
-                // Update Cache
-                secureStorage.setItem('mate_feed_cache', newMaterials.slice(0, 20)); // Cache first 20 items
-            });
-            return () => unsubscribe();
-        });
-    }, [user?.id]);
-
-    const refreshUser = async () => {
-        if (!auth.currentUser) return;
-        const profile = await getUserProfile(auth.currentUser.uid);
-        if (profile) {
-            setUser(profile);
-            secureStorage.setCookie('mate_user_session', profile, 7);
+    const signOut = async () => {
+        activeSession.current = '';
+        initApiClient(null);
+        clearSession();
+        try { await sdkSignOut(); }
+        catch (err) {
+            activeSession.current = sessionKey;
+            initApiClient(() => tokenProvider.current());
+            await refreshUser();
+            throw err;
         }
     };
 
-    const setAiCacheItem = (key: string, data: any) => {
-        setAiCache(prev => {
-            const newState = { ...prev, [key]: data };
-            secureStorage.setItem('mate_ai_cache', newState);
-            return newState;
-        });
-    };
-
-    const getAiCacheItem = (key: string) => {
-        return aiCache[key] || null;
-    };
-
     return (
-        <DataContext.Provider value={{ user, loading, refreshUser, aiCache, setAiCacheItem, getAiCacheItem, materials }}>
+        <DataContext.Provider value={{
+            user, loading: state.isLoading || loading, error: error || authError?.message || null,
+            isAuthenticated: state.isAuthenticated, needsProfileSetup,
+            identity: { name: state.displayName || state.username || '', email: state.email || '' },
+            refreshUser, materials, refreshMaterials, aiCache,
+            setAiCacheItem: (key, data) => setAiCache(prev => ({ ...prev, [key]: data })),
+            getAiCacheItem: key => aiCache[key] ?? null, signOut
+        }}>
             {children}
         </DataContext.Provider>
     );
@@ -119,8 +136,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
 export const useData = () => {
     const context = useContext(DataContext);
-    if (!context) {
-        throw new Error('useData must be used within a DataProvider');
-    }
+    if (!context) throw new Error('useData must be used within a DataProvider');
     return context;
 };

@@ -5,7 +5,7 @@ import { createUserProfile } from '../../services/userService';
 import { User } from '../../types';
 
 interface SetupProfileViewProps {
-    user: any; // Firebase User
+    identity: { name: string; email: string };
     onComplete: (userProfile: User) => void;
 }
 
@@ -20,13 +20,16 @@ const majors = [
     "Biology", "Business", "Economics", "Psychology", "Medicine"
 ];
 
-export const SetupProfileView: React.FC<SetupProfileViewProps> = ({ user, onComplete }) => {
+export const SetupProfileView: React.FC<SetupProfileViewProps> = ({ identity, onComplete }) => {
     const [formData, setFormData] = useState({
+        name: identity.name,
         university: '',
         major: '',
-        year: ''
+        year: '',
+        interests: [] as string[]
     });
     const [uniSuggestions, setUniSuggestions] = useState<string[]>([]);
+    const [error, setError] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
 
     const handleUniChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -42,23 +45,21 @@ export const SetupProfileView: React.FC<SetupProfileViewProps> = ({ user, onComp
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
+        setError(null);
         try {
             const profileData = {
-                name: user.displayName || 'Student',
-                email: user.email || '',
+                name: formData.name.trim(),
                 university: formData.university,
                 major: formData.major,
                 year: formData.year,
-                badges: ['Newcomer'],
-                role: 'student' as const,
-                karma: 0
+                interests: formData.interests
             };
 
-            const newUser = await createUserProfile(user.uid, profileData);
-            onComplete(newUser);
+            const newUser = await createUserProfile(profileData);
+            await onComplete(newUser);
         } catch (error) {
             console.error("Failed to create profile:", error);
-            // Handle error (show toast etc)
+            setError(error instanceof Error ? error.message : 'Failed to create profile. Please try again.');
         } finally {
             setIsLoading(false);
         }
@@ -76,7 +77,7 @@ export const SetupProfileView: React.FC<SetupProfileViewProps> = ({ user, onComp
                     <h1 className="text-4xl font-bold leading-tight mb-4">
                         Welcome to Mate, <br />
                         <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#0052FF] to-[#00FF85]">
-                            {user.displayName?.split(' ')[0] || 'Scholar'}!
+                            {identity.name?.split(' ')[0] || 'Scholar'}!
                         </span>
                     </h1>
                     <p className="text-lg text-gray-400 max-w-md">
@@ -106,6 +107,10 @@ export const SetupProfileView: React.FC<SetupProfileViewProps> = ({ user, onComp
                     </div>
 
                     <form onSubmit={handleSubmit} className="space-y-5">
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Name
+                            <input required value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} className="mt-1 w-full bg-gray-50 dark:bg-[#111] border border-gray-200 dark:border-white/10 px-4 py-3 rounded-xl" />
+                        </label>
+                        {error && <p role="alert" className="text-red-500 text-sm">{error}</p>}
                         <div className="space-y-1 relative">
                             <label className="text-sm font-medium text-gray-700 dark:text-gray-300">University</label>
                             <div className="relative">
@@ -171,6 +176,22 @@ export const SetupProfileView: React.FC<SetupProfileViewProps> = ({ user, onComp
                                 </select>
                             </div>
                         </div>
+
+                        <fieldset className="space-y-3">
+                            <legend className="text-sm font-medium text-gray-700 dark:text-gray-300">Interests</legend>
+                            <div className="flex flex-wrap gap-2">
+                                {majors.map(interest => (
+                                    <label key={interest} className="flex items-center gap-2 text-sm border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 cursor-pointer">
+                                        <input type="checkbox" checked={formData.interests.includes(interest)} onChange={event => {
+                                            setFormData(previous => ({ ...previous, interests: event.target.checked
+                                                ? [...previous.interests, interest]
+                                                : previous.interests.filter(value => value !== interest) }));
+                                        }} />
+                                        {interest}
+                                    </label>
+                                ))}
+                            </div>
+                        </fieldset>
 
                         <Button
                             type="submit"
