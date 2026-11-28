@@ -1,0 +1,22 @@
+# === Asgardeo (JWT Validation) ===
+asgardeoJwksUrl  = "https://api.asgardeo.io/t/<YOUR_ORG>/oauth2/jwks"
+asgardeoIssuer   = "https://api.asgardeo.io/t/<YOUR_ORG>/oauth2/token"
+asgardeoClientId = "<YOUR_CLIENT_ID>"
+
+# === PostgreSQL (Supabase) ===
+dbHost     = "db.<PROJECT_REF>.supabase.co"
+dbPort     = 5432
+dbName     = "postgres"
+dbUser     = "postgres"
+dbPassword = "<YOUR_DB_PASSWORD>"
+
+# === Supabase Storage ===
+supabaseUrl            = "https://<PROJECT_REF>.supabase.co"
+supabaseServiceRoleKey = "<YOUR_SECRET_OR_SERVICE_ROLE_KEY>"
+storageBucket          = "materials"
+
+# === Gemini API ===
+geminiApiKey = "<YOUR_GEMINI_API_KEY>"
+
+# Override when selecting a different supported Gemini model
+geminiModel = "gemini-3.6-flash"
