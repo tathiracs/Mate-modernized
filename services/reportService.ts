@@ -1,22 +1,9 @@
-
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { Report } from '../types';
-import { db } from './firebase';
+import { api } from './apiClient';
 
-export const submitReport = async (
-    reportData: Omit<Report, 'id' | 'createdAt' | 'status'>
-): Promise<string> => {
-    try {
-        const report = {
-            ...reportData,
-            status: 'pending',
-            createdAt: serverTimestamp() // Use server timestamp for consistency
-        };
-
-        const docRef = await addDoc(collection(db, 'reports'), report);
-        return docRef.id;
-    } catch (error) {
-        console.error("Error submitting report:", error);
-        throw error;
-    }
-};
+export const submitReport = async (data: Omit<Report, 'id' | 'createdAt' | 'status'>): Promise<string> =>
+    (await api.post<{ id: string }>('/api/reports', {
+        target_id: data.targetId, target_type: data.targetType, target_content: data.targetContent,
+        reported_author_id: data.reportedAuthorId, reported_author_name: data.reportedAuthorName,
+        reason: data.reason, description: data.description
+    })).id;

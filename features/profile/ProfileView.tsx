@@ -117,7 +117,7 @@ export const ProfileView = ({
             }
         };
 
-        loadEnhancedProfile();
+        void loadEnhancedProfile().catch(err => console.error("Failed to load profile details", err));
     }, [currentUser.id]);
 
     return (

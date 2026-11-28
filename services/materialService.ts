@@ -1,404 +1,57 @@
-import { addDoc, arrayUnion, collection, doc, getDoc, getDocs, increment, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { Material, User } from '../types';
-import { db, storage } from './firebase';
+import { api, pathId } from './apiClient';
+import { mapMaterial } from './apiMappers';
 
 export const uploadMaterial = async (
-    file: File,
-    title: string,
-    subject: string,
-    description: string,
-    tags: string[],
-    user: User,
-    extractedText: string | null = null
+    file: File, title: string, subject: string, description: string, tags: string[],
+    _user: User, extractedText: string | null = null
 ): Promise<Material> => {
-    try {
-        // 1. Create a reference to storage
-        // Path: uploads/{userId}/{timestamp}_{filename}
-        const timestamp = Date.now();
-        const storagePath = `uploads/${user.id}/${timestamp}_${file.name}`;
-        const storageRef = ref(storage, storagePath);
-
-        // 2. Upload file
-        const snapshot = await uploadBytes(storageRef, file);
-        const downloadUrl = await getDownloadURL(snapshot.ref);
-
-        // 3. Create Firestore Document
-        const materialData = {
-            title,
-            subject,
-            description,
-            tags,
-
-            // Denormalized Author Data
-            authorId: user.id,
-            authorName: user.name,
-            authorUniversity: user.university,
-            authorRole: user.role,
-
-            // File Data
-            fileType: file.name.split('.').pop()?.toLowerCase() || 'unknown',
-            downloadUrl,
-            storagePath,
-            uploadDate: new Date().toISOString(), // Use serverTimestamp() for strict sorting if needed, but string is easier for UI initially
-
-            // Metrics
-            upvotes: 0,
-            views: 0,
-            downloads: 0,
-
-            // AI Content (Cached)
-            extractedContent: extractedText,
-            content: "AI Analysis pending...", // Placeholder for backward compatibility
-
-            createdAt: serverTimestamp()
-        };
-
-        const docRef = await addDoc(collection(db, 'materials'), materialData);
-
-        // Award karma to uploader
-        try {
-            const { incrementUserKarma } = await import('./userService');
-            const { logUserActivity } = await import('./activityService');
-
-            await Promise.all([
-                incrementUserKarma(user.id, 150),
-                logUserActivity(
-                    user.id,
-                    'upload',
-                    `Uploaded ${title}`,
-                    subject,
-                    docRef.id
-                )
-            ]);
-        } catch (error) {
-            console.error("Error awarding upload karma:", error);
-            // Don't fail the upload if karma update fails
-        }
-
-        // 4. Return the complete object
-        return {
-            id: docRef.id,
-            ...materialData,
-            // Reconstruct author object for UI compatibility if needed, though we should prefer flat fields
-            author: user
-        } as unknown as Material;
-
-    } catch (error) {
-        console.error("Error uploading material:", error);
-        throw error;
-    }
-};
-
-export const getMaterials = async (limitCount = 20): Promise<Material[]> => {
-    try {
-        const q = query(
-            collection(db, 'materials'),
-            orderBy('createdAt', 'desc'),
-            limit(limitCount)
-        );
-
-        const querySnapshot = await getDocs(q);
-        return querySnapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data(),
-            // Map flat fields to nested author object for UI compatibility if needed
-            author: {
-                id: doc.data().authorId,
-                name: doc.data().authorName,
-                university: doc.data().authorUniversity,
-                role: doc.data().authorRole,
-                karma: 0, // Not stored on material
-                badges: [], // Not stored
-            }
-        })) as Material[];
-    } catch (error) {
-        console.error("Error fetching materials:", error);
-        return [];
-    }
-};
-
-
-export const subscribeToMaterials = (onUpdate: (materials: Material[]) => void) => {
-    const q = query(
-        collection(db, 'materials'),
-        orderBy('createdAt', 'desc'),
-        limit(50)
+    const upload = await api.post<{ signed_url: string; storage_path: string; download_url: string }>(
+        '/api/storage/upload-url', { file_name: file.name, content_type: file.type || 'application/octet-stream' }
     );
-
-    return onSnapshot(q, (snapshot) => {
-        const materials = snapshot.docs.map(doc => {
-            const data = doc.data();
-            return {
-                id: doc.id,
-                ...data,
-                author: {
-                    id: data.authorId,
-                    name: data.authorName,
-                    university: data.authorUniversity,
-                    role: data.authorRole,
-                    karma: 0,
-                    badges: []
-                }
-            } as Material;
-        });
-        onUpdate(materials);
+    const response = await fetch(upload.signed_url, {
+        method: 'PUT', body: file,
+        headers: { 'Content-Type': file.type || 'application/octet-stream' }
     });
+    if (!response.ok) throw new Error(`File upload failed (${response.status}).`);
+    return mapMaterial(await api.post('/api/materials', {
+        title, subject, description, tags, storage_path: upload.storage_path,
+        download_url: upload.download_url,
+        file_type: file.name.split('.').pop()?.toLowerCase() || 'unknown',
+        extracted_text: extractedText
+    }));
 };
 
-/**
- * Download a material file and increment the download count
- * @param material - The material to download
- * @returns Promise that resolves when download is complete
- */
+export const getMaterials = async (limitCount = 50): Promise<Material[]> =>
+    (await api.get<unknown[]>(`/api/materials?limit=${limitCount}`)).map(mapMaterial);
+export const refreshMaterials = () => getMaterials();
+export const getMaterial = async (id: string) => mapMaterial(await api.get(`/api/materials/${pathId(id)}`));
+
 export const downloadMaterial = async (material: Material): Promise<void> => {
-    try {
-        // Use Firebase Storage SDK to get the blob
-        // This properly handles authentication and CORS
-        const storageRef = ref(storage, material.storagePath || material.downloadUrl);
-
-        // Get blob using Firebase SDK
-        const { getBlob } = await import('firebase/storage');
-        const blob = await getBlob(storageRef);
-
-        // Create blob URL
-        const url = window.URL.createObjectURL(blob);
-
-        // Create download link
-        const link = document.createElement('a');
-        link.href = url;
-        const fileExtension = material.fileType || 'file';
-        const filename = `${material.title.replace(/[^a-z0-9]/gi, '_')}.${fileExtension}`;
-        link.download = filename;
-        link.style.display = 'none';
-
-        document.body.appendChild(link);
-        link.click();
-
-        // Cleanup
-        setTimeout(() => {
-            document.body.removeChild(link);
-            window.URL.revokeObjectURL(url);
-        }, 100);
-
-        // Increment download count
-        const materialRef = doc(db, 'materials', material.id);
-        await updateDoc(materialRef, {
-            downloads: increment(1)
-        });
-
-    } catch (error) {
-        console.error('Error downloading material:', error);
-
-        // Increment count even if download fails
-        try {
-            const materialRef = doc(db, 'materials', material.id);
-            await updateDoc(materialRef, {
-                downloads: increment(1)
-            });
-        } catch (incError) {
-            console.error("Failed to increment download count:", incError);
-        }
-
-        throw error;
-    }
+    const response = await fetch(material.downloadUrl);
+    if (!response.ok) throw new Error(`File download failed (${response.status}).`);
+    const blob = await response.blob();
+    await api.post(`/api/materials/${pathId(material.id)}/download`);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${material.title.replace(/[^a-z0-9]/gi, '_')}.${material.fileType}`;
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(() => { link.remove(); URL.revokeObjectURL(url); }, 100);
 };
 
-/**
- * Increment the view count for a material
- * @param materialId - The ID of the material being viewed
- * @returns Promise that resolves when the count is incremented
- */
-export const incrementViewCount = async (materialId: string): Promise<void> => {
-    try {
-        const materialRef = doc(db, 'materials', materialId);
-        await updateDoc(materialRef, {
-            views: increment(1)
-        });
-    } catch (error) {
-        console.error('Error incrementing view count:', error);
-        // Don't throw error - view count is not critical
-    }
-};
-
-/**
- * Upvote a material and award karma to both upvoter and author
- * @param materialId - ID of the material to upvote
- * @param upvoterId - ID of the user upvoting
- * @returns Promise that resolves when upvote is complete
- */
-export const upvoteMaterial = async (materialId: string, upvoterId: string): Promise<void> => {
-    try {
-        // 1. Get material to find author
-        const materialRef = doc(db, 'materials', materialId);
-        const materialSnap = await getDoc(materialRef);
-
-        if (!materialSnap.exists()) {
-            throw new Error('Material not found');
-        }
-
-        const materialData = materialSnap.data();
-        const authorId = materialData.authorId;
-
-        // 2. Increment upvote count on material
-        await updateDoc(materialRef, {
-            upvotes: increment(1),
-            upvotedBy: arrayUnion(upvoterId) // Track who upvoted
-        });
-
-        // 3. Award karma to upvoter (+5 points)
-        const { incrementUserKarma } = await import('./userService');
-        await incrementUserKarma(upvoterId, 5);
-
-        // 4. Award karma to material author (+20 points)
-        if (authorId !== upvoterId) { // Don't award if upvoting own material
-            await incrementUserKarma(authorId, 20);
-        }
-
-    } catch (error) {
-        console.error('Error upvoting material:', error);
-        throw error;
-    }
-};
-
-export const rateMaterial = async (materialId: string, userId: string, rating: number) => {
-    try {
-        await runTransaction(db, async (transaction) => {
-            const materialRef = doc(db, 'materials', materialId);
-            const ratingRef = doc(db, 'materials', materialId, 'ratings', userId);
-
-            const materialDoc = await transaction.get(materialRef);
-            const ratingDoc = await transaction.get(ratingRef);
-
-            if (!materialDoc.exists()) {
-                throw "Material does not exist!";
-            }
-
-            const data = materialDoc.data();
-            let currentAvg = data.rating || 0;
-            let currentCount = data.ratingCount || 0;
-            let oldRating = 0;
-
-            if (ratingDoc.exists()) {
-                oldRating = ratingDoc.data().value;
-                // Update
-                const newTotal = (currentAvg * currentCount) - oldRating + rating;
-                const newAvg = currentCount > 0 ? newTotal / currentCount : rating;
-
-                transaction.update(materialRef, { rating: newAvg });
-                transaction.update(ratingRef, { value: rating, updatedAt: serverTimestamp() });
-            } else {
-                // New
-                const newTotal = (currentAvg * currentCount) + rating;
-                const newCount = currentCount + 1;
-                const newAvg = newTotal / newCount;
-
-                transaction.update(materialRef, { rating: newAvg, ratingCount: newCount });
-                transaction.set(ratingRef, { value: rating, updatedAt: serverTimestamp() });
-            }
-        });
-        return true;
-    } catch (error) {
-        console.error("Error rating material:", error);
-        throw error;
-    }
-};
-
-export const getUserRating = async (materialId: string, userId: string): Promise<number | null> => {
-    try {
-        const ratingDoc = await getDoc(doc(db, 'materials', materialId, 'ratings', userId));
-        if (ratingDoc.exists()) {
-            return ratingDoc.data().value;
-        }
-        return null;
-    } catch (error) {
-        console.error("Error getting user rating:", error);
-        return null;
-    }
-};
-
-/**
- * Delete a material
- * @param materialId - ID of the material
- * @param userId - ID of the user requesting deletion (must be author)
- */
-export const deleteMaterial = async (materialId: string, userId: string): Promise<void> => {
-    try {
-        const docRef = doc(db, 'materials', materialId);
-        const docSnap = await getDoc(docRef);
-
-        if (!docSnap.exists()) {
-            throw new Error("Material not found");
-        }
-
-        const data = docSnap.data();
-        if (data.authorId !== userId) {
-            throw new Error("Unauthorized: You can only delete your own materials");
-        }
-
-        // Delete Firestore document
-        const { deleteDoc } = await import('firebase/firestore');
-        await deleteDoc(docRef);
-
-        // Delete from Storage (if path exists)
-        if (data.storagePath) {
-            try {
-                const { deleteObject, ref } = await import('firebase/storage');
-                const fileRef = ref(storage, data.storagePath);
-                await deleteObject(fileRef);
-            } catch (storageError) {
-                console.warn("Error deleting file from storage:", storageError);
-                // Continue execution
-            }
-        }
-
-        // Delete Activity Log
-        try {
-            const { deleteActivityByRelatedId } = await import('./activityService');
-            await deleteActivityByRelatedId(userId, materialId);
-        } catch (activityError) {
-            console.warn("Error deleting activity log:", activityError);
-        }
-
-    } catch (error) {
-        console.error("Error deleting material:", error);
-        throw error;
-    }
-};
-/**
- * Save extracted text content for a material to Firestore
- * This acts as a cache to avoid re-downloading/re-parsing
- */
-export const saveExtractedContent = async (materialId: string, content: string) => {
-    try {
-        const materialRef = doc(db, 'materials', materialId);
-        await updateDoc(materialRef, {
-            extractedContent: content
-        });
-    } catch (error) {
-        console.error("Error saving extracted content:", error);
-        // Don't throw, just log.
-    }
-};
-
-/**
- * Get extracted text content for a material from Firestore
- */
-export const getExtractedContent = async (materialId: string): Promise<string | null> => {
-    try {
-        const materialRef = doc(db, 'materials', materialId);
-        const docSnap = await getDoc(materialRef);
-        if (docSnap.exists()) {
-            return docSnap.data().extractedContent || null;
-        }
-        return null;
-    } catch (error) {
-        console.error("Error fetching extracted content:", error);
-        return null;
-    }
-};
-
-
+export const incrementViewCount = (id: string) => api.post(`/api/materials/${pathId(id)}/view`);
+export const upvoteMaterial = (id: string, _userId?: string) => api.post(`/api/materials/${pathId(id)}/upvote`);
+export const rateMaterial = (id: string, _userId: string, rating: number) =>
+    api.post(`/api/materials/${pathId(id)}/rate`, { rating });
+export const getUserRating = async (id: string, _userId?: string): Promise<number | null> =>
+    (await api.get<{ rating: number | null }>(`/api/materials/${pathId(id)}/rating`)).rating;
+export const deleteMaterial = (id: string, _userId?: string) => api.delete(`/api/materials/${pathId(id)}`);
+export const getExtractedContent = async (id: string): Promise<string | null> =>
+    (await api.get<{ content: string | null }>(`/api/materials/${pathId(id)}/content`)).content;
+export const saveExtractedContent = (id: string, content: string) =>
+    api.put(`/api/materials/${pathId(id)}/content`, { content });
 
 export const getOrExtractContent = async (material: Material): Promise<string> => {
     // 1. Return cached content if available
@@ -415,6 +68,7 @@ export const getOrExtractContent = async (material: Material): Promise<string> =
     console.log("Extracting content on-demand for:", material.title);
     try {
         const response = await fetch(material.downloadUrl);
+        if (!response.ok) throw new Error('Failed to download material content.');
         const arrayBuffer = await response.arrayBuffer();
         let text = "";
 

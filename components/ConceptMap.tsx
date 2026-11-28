@@ -12,6 +12,7 @@ interface Props {
 }
 
 export const ConceptMap: React.FC<Props> = ({ content, title, onClose }) => {
+    const [error, setError] = useState<string | null>(null);
     const [data, setData] = useState<ConceptMapData | null>(null);
     const [loading, setLoading] = useState(true);
     const [selectedNode, setSelectedNode] = useState<ConceptNode | null>(null);
@@ -23,9 +24,13 @@ export const ConceptMap: React.FC<Props> = ({ content, title, onClose }) => {
 
     const loadGraph = async () => {
         setLoading(true);
-        const mapData = await generateConceptMap(content, title);
-        setData(mapData);
-        setLoading(false);
+        setError(null);
+        try {
+            const mapData = await generateConceptMap(content, title);
+            if (!mapData.nodes?.length) throw new Error('No concepts were generated. Please try again.');
+            setData(mapData);
+        } catch (err) { setError(err instanceof Error ? err.message : 'Failed to generate concept map.'); }
+        finally { setLoading(false); }
     };
 
     // Simple Force-Directed-ish layout calculation for display
@@ -71,6 +76,7 @@ export const ConceptMap: React.FC<Props> = ({ content, title, onClose }) => {
         );
     }
 
+    if (error) return <div role="alert" className="fixed inset-0 z-50 bg-white dark:bg-[#050505] flex items-center justify-center"><div className="text-center space-y-4"><p>{error}</p><Button onClick={loadGraph}>Retry</Button><Button variant="ghost" onClick={onClose}>Close</Button></div></div>;
     if (!data) return null;
 
     const layout = getLayout(data.nodes);

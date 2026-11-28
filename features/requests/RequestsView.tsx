@@ -10,11 +10,12 @@ import { QuestionDetailView } from './QuestionDetailView';
 interface RequestsViewProps {
     requests: Question[];
     onPostRequest: () => void;
+    onRefresh: () => Promise<void>;
     lang: Language;
     currentUser: User;
 }
 
-export const RequestsView = ({ requests, onPostRequest, lang, currentUser }: RequestsViewProps) => {
+export const RequestsView = ({ requests, onPostRequest, onRefresh, lang, currentUser }: RequestsViewProps) => {
     const t = TRANSLATIONS[lang];
     const [selectedQuestion, setSelectedQuestion] = useState<Question | null>(null);
     const [showAnswerModal, setShowAnswerModal] = useState(false);
@@ -32,12 +33,14 @@ export const RequestsView = ({ requests, onPostRequest, lang, currentUser }: Req
 
         try {
             await postAnswer(selectedQuestion.id, content, currentUser);
+            await onRefresh();
             setShowAnswerModal(false);
             setSelectedQuestion(null);
             // Trigger refresh of answers in QuestionDetailView
             setRefreshTrigger(prev => prev + 1);
         } catch (error) {
             console.error('Error posting answer:', error);
+            throw error;
         }
     };
 
@@ -47,8 +50,9 @@ export const RequestsView = ({ requests, onPostRequest, lang, currentUser }: Req
         return (
             <>
                 <QuestionDetailView
-                    question={viewingQuestion}
-                    onBack={() => setViewingQuestion(null)}
+                    question={requests.find(q => q.id === viewingQuestion.id) || viewingQuestion}
+                    onBack={() => { setViewingQuestion(null); void onRefresh().catch(console.error); }}
+                    onRefresh={onRefresh}
                     onPostAnswer={() => handleAnswerClick(viewingQuestion)}
                     currentUser={currentUser}
                     refreshTrigger={refreshTrigger}

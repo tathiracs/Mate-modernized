@@ -1,0 +1,13 @@
+# Test-only values. Network services are not contacted by the unit tests.
+asgardeoJwksUrl = "http://localhost:8090/jwks"
+asgardeoIssuer = "https://issuer.example.test/oauth2/token"
+asgardeoClientId = "test-client"
+dbHost = "127.0.0.1"
+dbPort = 5432
+dbName = "test"
+dbUser = "test"
+dbPassword = "test-only"
+supabaseUrl = "http://localhost:8090"
+supabaseServiceRoleKey = "test-only"
+storageBucket = "materials"
+geminiApiKey = "test-only"

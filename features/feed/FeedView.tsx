@@ -61,9 +61,12 @@ export const FeedView = ({ materials, savedMaterialIds, hasUpvoted, onMaterialCl
     const handleSearch = async (e: React.KeyboardEvent) => {
         if (e.key === 'Enter' && searchQuery.trim()) {
             setIsSearchingAI(true);
-            const result = await performAISearch(searchQuery);
-            setAiAnswer(result);
-            setIsSearchingAI(false);
+            try {
+                const result = await performAISearch(searchQuery);
+                setAiAnswer(result);
+            } catch (err) {
+                setAiAnswer({ text: err instanceof Error ? err.message : 'Search failed. Please try again.', sources: [] });
+            } finally { setIsSearchingAI(false); }
         }
     };
 

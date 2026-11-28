@@ -10,6 +10,13 @@ export interface User {
   unlockedFeatures?: string[];
   university: string;
   joinedAt?: string;
+  email?: string;
+  school?: string;
+  major?: string;
+  year?: string;
+  grade?: string;
+  interests?: string[];
+  savedMaterialIds?: string[];
 
   // Profile Stats
   stats?: {
@@ -28,6 +35,7 @@ export interface User {
     title: string;
     time: string;
     karma: number;
+    createdAt?: string;
   }[];
 
   // Achievements
@@ -89,12 +97,12 @@ export interface Material {
   authorId: string;
   authorName: string;
   authorUniversity: string;
-  authorRole: 'student' | 'verified_student' | 'moderator';
+  authorRole: User['role'];
   author?: User; // Optional for UI backward compatibility during refactor
 
   upvotes: number;
   upvotedBy?: string[]; // Array of user IDs who upvoted
-  downloadUrl: string; // In a real app, this is a Firebase Storage URL
+  downloadUrl: string;
   storagePath: string; // For deletion
   fileType: 'pdf' | 'docx' | 'txt' | 'jpg' | 'png';
   uploadDate: string;
@@ -117,7 +125,7 @@ export interface Answer {
   // Denormalized Author Data
   authorId: string;
   authorName: string;
-  authorRole: 'student' | 'verified_student' | 'moderator';
+  authorRole: User['role'];
 
   upvotes: number;
   isAccepted: boolean;
@@ -135,7 +143,7 @@ export interface Question {
   authorId: string;
   authorName: string;
   authorUniversity: string;
-  authorRole: 'student' | 'verified_student' | 'moderator';
+  authorRole: User['role'];
 
   status: 'open' | 'fulfilled';
   type: 'material' | 'question';

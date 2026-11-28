@@ -1,6 +1,7 @@
 import { ArrowRight, Download, Flag, Network, Sparkles, Star, Zap } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { useData } from '../../contexts/DataContext';
 import { ReportModal } from '../../components/ReportModal';
 import { downloadMaterial, getUserRating, incrementViewCount, rateMaterial } from '../../services/materialService';
 import { Material, User } from '../../types';
@@ -12,10 +13,11 @@ interface MaterialDetailViewProps {
     onShowFlashcards: () => void;
     onShowConceptMap: () => void;
     currentUser: User | null;
-    onDownloadComplete?: () => void;
+    onDownloadComplete?: () => void | Promise<void>;
 }
 
 export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShowFlashcards, onShowConceptMap, currentUser, onDownloadComplete }: MaterialDetailViewProps) => {
+    const { refreshMaterials } = useData();
     const [isDownloading, setIsDownloading] = useState(false);
     const [downloadError, setDownloadError] = useState<string | null>(null);
     const [isLoadingPreview, setIsLoadingPreview] = useState(true);
@@ -30,13 +32,13 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
         // Prevent double counting in React Strict Mode
         if (!hasIncrementedView.current) {
             hasIncrementedView.current = true;
-            incrementViewCount(material.id);
+            void incrementViewCount(material.id).catch(console.error);
         }
     }, [material.id]);
 
     useEffect(() => {
         if (currentUser) {
-            getUserRating(material.id, currentUser.id).then(setUserRating);
+            getUserRating(material.id, currentUser.id).then(setUserRating).catch(console.error);
         }
     }, [currentUser, material.id]);
 
@@ -48,12 +50,14 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
             return;
         }
 
+        const previousRating = userRating;
         setUserRating(rating);
         try {
             await rateMaterial(material.id, currentUser.id, rating);
+            await onDownloadComplete?.();
         } catch (error) {
             console.error("Failed to rate", error);
-            // Revert on error?
+            setUserRating(previousRating);
         }
     };
 
@@ -63,7 +67,7 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
             setDownloadError(null);
             await downloadMaterial(material);
             // Trigger callback to refresh material data in parent
-            onDownloadComplete?.();
+            await onDownloadComplete?.();
         } catch (error) {
             console.error('Download failed:', error);
             setDownloadError('Failed to download file. Please try again.');
@@ -172,6 +176,7 @@ export const MaterialDetailView = ({ material, onClose, onShowStudyBuddy, onShow
                                     try {
                                         const { deleteMaterial } = await import('../../services/materialService');
                                         await deleteMaterial(material.id, currentUser.id);
+                                        await refreshMaterials();
                                         onClose();
                                     } catch (e) {
                                         alert("Failed to delete material");

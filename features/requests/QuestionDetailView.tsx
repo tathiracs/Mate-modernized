@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ReportModal } from '../../components/ReportModal';
 import { useShare } from '../../hooks/useShare';
-import { getAnswers } from '../../services/questionService';
+import { getAnswers, incrementQuestionViews, markAnswerAsAccepted, upvoteAnswer } from '../../services/questionService';
 import { Answer, Question, User } from '../../types';
 
 interface QuestionDetailViewProps {
@@ -12,13 +12,34 @@ interface QuestionDetailViewProps {
     onPostAnswer: () => void;
     currentUser: User;
     refreshTrigger?: number;
+    onRefresh: () => Promise<void>;
 }
 
-export const QuestionDetailView = ({ question, onBack, onPostAnswer, currentUser, refreshTrigger }: QuestionDetailViewProps) => {
+export const QuestionDetailView = ({ question, onBack, onPostAnswer, currentUser, refreshTrigger, onRefresh }: QuestionDetailViewProps) => {
     const { handleShare } = useShare();
     const [answers, setAnswers] = useState<Answer[]>([]);
+    const [actionError, setActionError] = useState<string | null>(null);
+    const [pendingAnswer, setPendingAnswer] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [reportTarget, setReportTarget] = useState<{ id: string; type: 'question' | 'answer'; content: string; authorId: string; authorName: string } | null>(null);
+
+    useEffect(() => {
+        void incrementQuestionViews(question.id).catch(console.error);
+    }, [question.id]);
+
+    const handleAnswerAction = async (answerId: string, action: 'upvote' | 'accept') => {
+        if (pendingAnswer) return;
+        setPendingAnswer(answerId);
+        setActionError(null);
+        try {
+            if (action === 'accept') await markAnswerAsAccepted(question.id, answerId);
+            else await upvoteAnswer(question.id, answerId);
+            setAnswers(await getAnswers(question.id));
+            await onRefresh();
+        } catch (err) {
+            setActionError(err instanceof Error ? err.message : 'Failed to update answer.');
+        } finally { setPendingAnswer(null); }
+    };
 
     useEffect(() => {
         const loadAnswers = async () => {
@@ -138,6 +159,7 @@ export const QuestionDetailView = ({ question, onBack, onPostAnswer, currentUser
                 </div>
             </div>
 
+            {actionError && <p role="alert" className="text-red-500 mb-4">{actionError}</p>}
             {/* Answers Section */}
             <div className="mb-4">
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">
@@ -179,7 +201,7 @@ export const QuestionDetailView = ({ question, onBack, onPostAnswer, currentUser
                                     <div className="flex items-start gap-4">
                                         {/* Upvote Section */}
                                         <div className="flex flex-col items-center gap-2">
-                                            <button className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 transition-colors text-gray-400 hover:text-[#0052FF]">
+                                            <button aria-label="Upvote answer" disabled={!!pendingAnswer} onClick={() => void handleAnswerAction(answer.id, 'upvote')} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 transition-colors text-gray-400 hover:text-[#0052FF]">
                                                 <ArrowUp size={20} />
                                             </button>
                                             <span className="text-lg font-bold text-gray-900 dark:text-white">
@@ -233,6 +255,9 @@ export const QuestionDetailView = ({ question, onBack, onPostAnswer, currentUser
                                                         <Flag size={12} /> Report
                                                     </button>
 
+                                                    {currentUser.id === question.authorId && !answer.isAccepted && question.status === 'open' && (
+                                                        <button disabled={!!pendingAnswer} onClick={() => void handleAnswerAction(answer.id, 'accept')} className="text-xs text-green-600 font-bold px-2 py-1">Accept answer</button>
+                                                    )}
                                                     {currentUser.id === answer.authorId && (
                                                         <button
                                                             onClick={async () => {
@@ -240,7 +265,7 @@ export const QuestionDetailView = ({ question, onBack, onPostAnswer, currentUser
                                                                     try {
                                                                         const { deleteAnswer } = await import('../../services/questionService');
                                                                         await deleteAnswer(question.id, answer.id, currentUser.id);
-                                                                        // Ideally update local state, but simple reload or subscription will handle it
+                                                                        await onRefresh();
                                                                         setAnswers(prev => prev.filter(a => a.id !== answer.id));
                                                                     } catch (e) {
                                                                         alert("Failed to delete answer");

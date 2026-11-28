@@ -1,6 +1,6 @@
 import { Bot, Loader2, Send, Sparkles, User as UserIcon } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
-import { createStudySession } from '../services/geminiService';
+import { sendStudyBuddyMessage, StudyHistoryMessage } from '../services/geminiService';
 import { ChatMessage } from '../types';
 
 interface StudyBuddyProps {
@@ -22,16 +22,11 @@ export const StudyBuddy: React.FC<StudyBuddyProps> = ({ content, documentTitle, 
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Initialize chat session ref to persist across renders
-  const chatSessionRef = useRef<any>(null);
-
+  const historyRef = useRef<StudyHistoryMessage[]>([]);
   useEffect(() => {
-    // Initialize session only once
-    if (!chatSessionRef.current) {
-      chatSessionRef.current = createStudySession(content);
-    }
-    scrollToBottom();
-  }, [content]);
+    historyRef.current = [];
+    setMessages([{ id: 'welcome', role: 'model', text: `I've read **${documentTitle}**. What would you like to explore?`, timestamp: new Date() }]);
+  }, [content, documentTitle]);
 
   useEffect(() => {
     scrollToBottom();
@@ -42,7 +37,7 @@ export const StudyBuddy: React.FC<StudyBuddyProps> = ({ content, documentTitle, 
   };
 
   const handleSend = async () => {
-    if (!input.trim() || !chatSessionRef.current) return;
+    if (!input.trim() || isTyping) return;
 
     const userMsg: ChatMessage = {
       id: Date.now().toString(),
@@ -56,29 +51,14 @@ export const StudyBuddy: React.FC<StudyBuddyProps> = ({ content, documentTitle, 
     setIsTyping(true);
 
     try {
-      const resultStream = await chatSessionRef.current.sendMessageStream({
-        message: userMsg.text
-      });
-
-      let fullResponse = "";
-      const botMsgId = (Date.now() + 1).toString();
-
-      // Add placeholder bot message
+      const result = await sendStudyBuddyMessage(userMsg.text, content, historyRef.current);
+      historyRef.current = [...historyRef.current,
+        { role: 'user', parts: [{ text: userMsg.text }] },
+        { role: 'model', parts: [{ text: result.text }] }
+      ];
       setMessages(prev => [...prev, {
-        id: botMsgId,
-        role: 'model',
-        text: '',
-        timestamp: new Date()
+        id: crypto.randomUUID(), role: 'model', text: result.text, timestamp: new Date()
       }]);
-
-      for await (const chunk of resultStream) {
-        const chunkText = chunk.text;
-        fullResponse += chunkText;
-
-        setMessages(prev => prev.map(msg =>
-          msg.id === botMsgId ? { ...msg, text: fullResponse } : msg
-        ));
-      }
     } catch (error) {
       console.error("Chat error", error);
       setMessages(prev => [...prev, {
