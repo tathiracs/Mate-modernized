@@ -55,3 +55,24 @@ Reviewed on November 28, 2026 against the supplied **Mate → WSO2-First Stack**
 **Existing plan limitations:** Study streak/follower analytics use placeholders, achievement thresholds are heuristic, and answer bounty settlement is not implemented. These are not covered by the API refactor tests. The build also reports large chunks and a dependency JAR conflict warning; npm reports 25 dependency audit findings. Dependency/security upgrades need a separate review.
 
 Phase 10 removed the unused Firebase and browser Gemini SDKs and the legacy Firebase configuration. Choreo deployment is Phase 11.
+
+## Deploy to Choreo
+
+1. Push the deployment preparation commit to GitHub. In Choreo, create a Ballerina **Service** from `main` with `backend/` as its component directory. The source descriptor exposes the REST service at `/api` on port `8080`. Use `/api/health` for a health probe that connects directly to the backend.
+2. Set the backend's runtime configurables from `backend/Config.toml.example` using Choreo's configuration UI. Store the database password, Supabase secret key, and Gemini key as secrets. Set `browserOrigins` to the exact hosted frontend origins. If you don't have the web app URL yet, update this setting after Choreo assigns it.
+3. Configure Asgardeo as the API's external identity provider. Enable OAuth2 on protected operations and ensure the original Asgardeo bearer token reaches Ballerina in `Authorization`. Ballerina validates the token against the Asgardeo issuer and audience. In Development, verify that the gateway maps the endpoint's `/health` and `/users/me` paths to the service and handles CORS preflight for the web app origin and `Authorization` header.
+4. Create a **Web Application** from the repo root on `main`. Use the React preset, Node.js 22, build command `npm run build`, and output directory `dist`. Turn off Choreo's managed web authentication so Mate's Asgardeo flow handles sign-in.
+5. Mount `config.js` in the hosted web root so it is served at `/config.js`. Use the public settings below. `apiRootUrl` should be the endpoint URL whose `/health` path reaches Ballerina's `/api/health`. Use the public Asgardeo SPA client ID and org URL.
+
+   ```js
+   window.mateConfig = {
+       apiRootUrl: 'https://your-gateway.example/mate/v1',
+       asgardeoClientId: 'your-spa-client-id',
+       asgardeoBaseUrl: 'https://api.asgardeo.io/t/your-org',
+   };
+   ```
+
+6. Add the web app origin to Asgardeo's allowed origins and sign-in/sign-out redirects. The defaults use the current web origin. If you register a different redirect URL, set `signInRedirectUrl` or `signOutRedirectUrl` in the mounted file. Update the backend origin list and redeploy as needed.
+7. Check the deployed config file, API health, unauthenticated rejection on `/users/me`, and the signed-in browser flow in Development before promotion.
+
+See the [Choreo SPA deployment guide](https://wso2.com/engineering-platform/developer-platform/docs/develop-components/develop-web-applications/build-and-deploy-a-single-page-web-application/) and the [external Asgardeo IdP guide](https://com-migration.wso2.com/choreo/docs/platform-engineer/api-management/consumer-idps/configure-asgardeo-as-an-external-idp/).

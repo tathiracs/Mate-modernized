@@ -99,3 +99,21 @@ function testStorageAuthenticationHeaders() {
     map<string> legacy = storageRequestHeaders("legacy-jwt");
     test:assertEquals(legacy["Authorization"], "Bearer legacy-jwt");
 }
+
+@test:Config {}
+function testBrowserOriginConfiguration() returns error? {
+    http:Client apiClient = check new ("http://localhost:8080/api");
+    string allowed = "https://mate.example.test";
+    http:Response preflight = check apiClient->options("/users/me", headers = {
+        "Origin": allowed,
+        "Access-Control-Request-Method": "GET",
+        "Access-Control-Request-Headers": "Authorization"
+    });
+    test:assertEquals(check preflight.getHeader("Access-Control-Allow-Origin"), allowed);
+
+    http:Response unlisted = check apiClient->options("/users/me", headers = {
+        "Origin": "https://unlisted.example.test",
+        "Access-Control-Request-Method": "GET"
+    });
+    test:assertFalse(unlisted.hasHeader("Access-Control-Allow-Origin"));
+}

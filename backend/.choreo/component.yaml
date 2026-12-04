@@ -1,0 +1,10 @@
+schemaVersion: 1.2
+endpoints:
+  - name: mate-api
+    displayName: Mate API
+    service:
+      basePath: /api
+      port: 8080
+    type: REST
+    networkVisibilities:
+      - Public

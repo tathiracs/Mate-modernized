@@ -71,6 +71,18 @@ test('uninitialized and empty-token clients fail before sending a request', asyn
     assert.equal(calls.length, 0);
 });
 
+test('the deployed API root replaces the local /api prefix', async () => {
+    const calls = mockFetch(() => reply({}));
+    globalThis.window = { mateConfig: { apiRootUrl: 'https://gateway.test/mate/v1/' } };
+    try {
+        await api.get('/api/users/me');
+        assert.equal(calls[0].url, 'https://gateway.test/mate/v1/users/me');
+        assert.equal(calls[0].headers.Authorization, 'Bearer test-access-token');
+    } finally {
+        delete globalThis.window;
+    }
+});
+
 test('API preserves error status and server message for profile setup and forbidden actions', async () => {
     mockFetch(() => reply({ message: 'Profile missing' }, 404));
     await assert.rejects(api.get('/api/users/me'), err => err.status === 404 && err.message === 'Profile missing');

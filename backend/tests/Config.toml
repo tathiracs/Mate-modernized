@@ -2,6 +2,7 @@
 asgardeoJwksUrl = "http://localhost:8090/jwks"
 asgardeoIssuer = "https://issuer.example.test/oauth2/token"
 asgardeoClientId = "test-client"
+browserOrigins = ["http://localhost:3000", "https://mate.example.test"]
 dbHost = "127.0.0.1"
 dbPort = 5432
 dbName = "test"

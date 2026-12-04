@@ -23,6 +23,7 @@ configurable string storageBucket = ?;
 
 configurable string geminiApiKey = ?;
 configurable string geminiModel = "gemini-3.6-flash";
+configurable string[] browserOrigins = ["http://localhost:3000"];
 
 // ============================================
 // DATABASE CONNECTION POOL
@@ -55,7 +56,7 @@ listener http:Listener httpListener = new (8080);
 
 @http:ServiceConfig {
     cors: {
-        allowOrigins: ["http://localhost:3000"],
+        allowOrigins: browserOrigins,
         allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allowHeaders: ["Authorization", "Content-Type"],
         allowCredentials: true,

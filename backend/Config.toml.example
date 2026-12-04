@@ -3,6 +3,9 @@ asgardeoJwksUrl  = "https://api.asgardeo.io/t/<YOUR_ORG>/oauth2/jwks"
 asgardeoIssuer   = "https://api.asgardeo.io/t/<YOUR_ORG>/oauth2/token"
 asgardeoClientId = "<YOUR_CLIENT_ID>"
 
+# Add the deployed frontend origin without a trailing slash in Choreo.
+browserOrigins = ["http://localhost:3000"]
+
 # === PostgreSQL (Supabase) ===
 dbHost     = "db.<PROJECT_REF>.supabase.co"
 dbPort     = 5432

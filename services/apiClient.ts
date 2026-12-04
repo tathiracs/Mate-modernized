@@ -4,6 +4,12 @@ let getAccessToken: AccessTokenProvider | null = null;
 let sessionVersion = 0;
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').replace(/\/+$/, '');
 
+function requestUrl(path: string): string {
+    const apiRoot = globalThis.window?.mateConfig?.apiRootUrl?.replace(/\/+$/, '');
+    // Choreo's invoke URL already maps to the backend's /api service root.
+    return apiRoot ? `${apiRoot}${path.replace(/^\/api(?=\/|$)/, '')}` : `${API_BASE}${path}`;
+}
+
 export const initApiClient = (provider: AccessTokenProvider | null) => {
     getAccessToken = provider;
     sessionVersion++;
@@ -25,7 +31,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
-    const response = await fetch(`${API_BASE}${path}`, {
+    const response = await fetch(requestUrl(path), {
         method, headers, body: body === undefined ? undefined : JSON.stringify(body)
     });
     if (!response.ok) {
