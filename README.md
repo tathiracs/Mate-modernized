@@ -54,4 +54,4 @@ Reviewed on November 28, 2026 against the supplied **Mate → WSO2-First Stack**
 
 **Existing plan limitations:** Study streak/follower analytics use placeholders, achievement thresholds are heuristic, and answer bounty settlement is not implemented. These are not covered by the API refactor tests. The build also reports large chunks and a dependency JAR conflict warning; npm reports 25 dependency audit findings. Dependency/security upgrades need a separate review.
 
-Phase 10's removal of the unused Firebase/Gemini packages and Firebase configuration files remains outstanding. Choreo deployment is phase 11. Runtime application services no longer import either SDK.
+Phase 10 removed the unused Firebase and browser Gemini SDKs and the legacy Firebase configuration. Choreo deployment is Phase 11.
