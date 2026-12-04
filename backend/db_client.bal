@@ -156,3 +156,12 @@ function getYearReviewStats(string userId) returns json|error {
         superpowerDescription
     };
 }
+
+// Normalize empty SQL arrays before sending the profile to the frontend.
+function userProfileJson(User user) returns json {
+    User profile = user.clone();
+    profile.badges = profile.badges ?: [];
+    profile.interests = profile.interests ?: [];
+    profile.saved_material_ids = profile.saved_material_ids ?: [];
+    return profile.toJson();
+}

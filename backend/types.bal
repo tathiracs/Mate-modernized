@@ -7,7 +7,8 @@ public type User record {|
     string name;
     string? email;
     int karma;
-    string[] badges;
+    // The PostgreSQL connector maps empty arrays to nil when reading rows.
+    string[]? badges;
     string role;
     string? university;
     string? school;

@@ -11,7 +11,7 @@ Requires Node.js 22 and Ballerina 2201.14.2. Python 3.11+ is optional for provid
 3. Copy `backend/Config.toml.example` to `backend/Config.toml` and set the database, Asgardeo, storage, and Gemini values. Keep this file private.
 4. On a new database, execute `backend/schema.sql`. It creates eight application tables, indexes, and enables row-level security. The backend database role needs access; no direct browser database policies are required.
 5. Create a **public** Supabase bucket named `materials`. The backend accepts modern `sb_secret_` keys and legacy service-role JWTs.
-6. Register `http://localhost:3000` as an allowed origin and sign-in/sign-out redirect in Asgardeo. Include the profile claims and application roles described in the implementation plan.
+6. Register `http://localhost:3000` as an allowed origin and sign-in/sign-out redirect in Asgardeo. In the application's **Protocol → Access Token** settings, choose **JWT** as the token type. If you change this setting while signed in, sign out and back in to get a fresh token. Include the profile claims and application roles described in the implementation plan.
 7. Start the API from `backend/` with `bal run` (port 8080).
 8. Start the frontend from the repository root with `npm run dev` (port 3000).
 

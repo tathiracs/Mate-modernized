@@ -114,15 +114,15 @@ service /api on httpListener {
             name: user.name,
             email: user.email,
             karma: user.karma,
-            badges: user.badges,
+            badges: user.badges ?: [],
             role: user.role,
             university: user.university,
             school: user.school,
             major: user.major,
             year: user.year,
             grade: user.grade,
-            interests: user.interests,
-            saved_material_ids: user.saved_material_ids,
+            interests: user.interests ?: [],
+            saved_material_ids: user.saved_material_ids ?: [],
             joined_at: user.joined_at,
             stats,
             recentActivity: activity,
@@ -161,7 +161,8 @@ service /api on httpListener {
             log:printError("Leaderboard query failed", users);
             return <http:InternalServerError>{body: {message: "Database error"}};
         }
-        return users.toJson();
+        json[] profiles = from User user in users select userProfileJson(user);
+        return profiles;
     }
 
     resource function get users/universities(http:Request req)
@@ -210,7 +211,7 @@ service /api on httpListener {
         if user is sql:Error {
             return <http:InternalServerError>{body: {message: "Database error"}};
         }
-        return user.toJson();
+        return userProfileJson(user);
     }
 
     resource function post users(http:Request req, @http:Payload CreateUserRequest body)
@@ -220,33 +221,25 @@ service /api on httpListener {
             return authUser;
         }
 
-        User|sql:Error existing = dbClient->queryRow(
-            `SELECT id, name, email, karma, badges, role, university, school, major,
-                    year, grade, interests, saved_material_ids, joined_at::text
-             FROM users WHERE id = ${authUser.sub}`
-        );
-        if existing is User {
-            return <http:Conflict>{body: {message: "User profile already exists"}};
-        }
-
         string[] interestsArr = body.interests ?: [];
-        _ = check dbClient->execute(
+        User|sql:Error created = dbClient->queryRow(
             `INSERT INTO users (id, name, email, role, university, school, major, year, grade, interests)
              VALUES (${authUser.sub}, ${body.name}, ${authUser.email},
                      ${authUser.role}, ${body.university ?: ""}, ${body.school ?: ""},
                      ${body.major ?: ""}, ${body.year ?: ""}, ${body.grade ?: ""},
-                     ${interestsArr})`
+                     ${interestsArr})
+             ON CONFLICT (id) DO NOTHING
+             RETURNING id, name, email, karma, badges, role, university, school, major,
+                       year, grade, interests, saved_material_ids, joined_at::text AS joined_at`
         );
-
-        User|sql:Error created = dbClient->queryRow(
-            `SELECT id, name, email, karma, badges, role, university, school, major,
-                    year, grade, interests, saved_material_ids, joined_at::text
-             FROM users WHERE id = ${authUser.sub}`
-        );
-        if created is User {
-            return created.toJson();
+        if created is sql:NoRowsError {
+            return <http:Conflict>{body: {message: "User profile already exists"}};
         }
-        return <http:InternalServerError>{body: {message: "Failed to create user"}};
+        if created is sql:Error {
+            log:printError("Database error creating user profile", created);
+            return <http:InternalServerError>{body: {message: "Failed to create user"}};
+        }
+        return userProfileJson(created);
     }
 
     resource function put users/[string userId](http:Request req, @http:Payload UpdateUserRequest body)
