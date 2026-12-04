@@ -1,7 +1,7 @@
 import CryptoJS from 'crypto-js';
 import Cookies from 'js-cookie';
 
-const SECRET_KEY = process.env.NEXT_PUBLIC_ENCRYPTION_KEY || 'mate-secure-super-secret-key-2024';
+const SECRET_KEY = import.meta.env.VITE_STORAGE_ENCRYPTION_KEY || 'mate-secure-super-secret-key-2024';
 
 export const secureStorage = {
     /**
