@@ -1,21 +1,48 @@
 # Mate
 
-Mate is a student platform with a React/Vite frontend, Asgardeo sign-in, and a Ballerina API backed by PostgreSQL. Files use Supabase Storage; Gemini requests go through the backend.
+Mate is a study platform for sharing course materials, asking classmates for help, and turning notes into study aids. This repository continues the original collaborative Mate project with a Ballerina backend and Asgardeo sign-in. The Git history includes the original contributors' work.
+
+## What you can do
+
+- Upload, browse, save, and download study materials.
+- Post questions, reply with answers, and accept a solution.
+- Chat with your notes in Study Buddy, generate flashcards and concept maps, or use AI search.
+- Build a student profile, earn Spark Points, and browse the leaderboard.
+
+## How it works
+
+| Component | Role |
+| --- | --- |
+| React, TypeScript, and Vite | Browser app |
+| Ballerina | REST API, token validation, and Gemini proxy |
+| Asgardeo | Sign-in and user identity |
+| Supabase | PostgreSQL database and file storage |
+| Gemini | AI study features |
+
+The frontend sends the signed-in user's Asgardeo token to the API. The API validates it, reads and writes PostgreSQL, and issues signed URLs so the browser can upload files directly to Supabase Storage.
 
 ## Run locally
 
-Requires Node.js 22 and Ballerina 2201.14.2. Python 3.11+ is optional for provider checks.
+You'll need Node.js 22, Ballerina 2201.14.2, an Asgardeo organization, a Supabase project, and a Gemini API key.
 
-1. Run `npm ci`.
-2. Copy `.env.example` to `.env.local` and set the Asgardeo client ID, organization URL, redirect URLs, and backend URL.
-3. Copy `backend/Config.toml.example` to `backend/Config.toml` and set the database, Asgardeo, storage, and Gemini values. Keep this file private.
-4. On a new database, execute `backend/schema.sql`. It creates eight application tables, indexes, and enables row-level security. The backend database role needs access; no direct browser database policies are required.
-5. Create a **public** Supabase bucket named `materials`. The backend accepts modern `sb_secret_` keys and legacy service-role JWTs.
-6. Register `http://localhost:3000` as an allowed origin and sign-in/sign-out redirect in Asgardeo. In the application's **Protocol → Access Token** settings, choose **JWT** as the token type. If you change this setting while signed in, sign out and back in to get a fresh token. Include the profile claims and application roles described in the implementation plan.
-7. Start the API from `backend/` with `bal run` (port 8080).
-8. Start the frontend from the repository root with `npm run dev` (port 3000).
+```sh
+npm ci
+cp .env.example .env.local
+cp backend/Config.toml.example backend/Config.toml
+```
 
-Gemini keys belong only in the backend configuration. `geminiModel` is configurable; its default is `gemini-3.6-flash`. The previous model was retired according to [Google's model lifecycle documentation](https://ai.google.dev/gemini-api/docs/deprecations).
+1. **Asgardeo.** Register a single-page application. Allow `http://localhost:3000` as an origin and register it as the sign-in and sign-out redirect. Set the access token type to **JWT** under **Protocol → Access Token**. Create an application user in the same organization if you don't have one. For moderation, the backend expects an `admin` entry in the access token's `application_roles` claim.
+2. **Supabase.** Run [the schema](backend/schema.sql) on your project database and create a public Storage bucket named `materials`. Files uploaded to this bucket can be read by anyone with their download URL.
+3. **Configuration.** Fill in `.env.local` using the Asgardeo SPA client ID and organization URL. Fill in `backend/Config.toml` using [the backend template](backend/Config.toml.example). Keep the database password, Supabase secret key, and Gemini key in the backend configuration. Only public settings belong in the frontend.
+
+Start the API and frontend in separate terminals.
+
+| Terminal | Command from the repo root | URL |
+| --- | --- | --- |
+| Backend | `cd backend && bal run` | [API health check](http://localhost:8080/api/health) |
+| Frontend | `npm run dev` | [localhost:3000](http://localhost:3000) |
+
+Open the frontend, select **Continue with Asgardeo**, and complete your academic profile on first sign-in.
 
 ## Checks
 
@@ -25,54 +52,16 @@ npm test
 npm run build
 bal test --offline backend
 bal build --offline backend
-python3 scripts/check_connections.py
 ```
 
-Backend tests use `backend/tests/Config.toml` and a mocked database. They do not use production credentials or modify live records. They bind port 8080, so stop a running backend before running them.
+Backend tests use a mocked database and bind to port 8080. Stop the local API before running them. With Python 3.11+ and configured provider credentials, run `python3 scripts/check_connections.py` to check Asgardeo, PostgreSQL, Supabase Storage, and Gemini.
 
-The provider checker reads `backend/Config.toml`, validates discovery/model metadata, generates an unused signed upload URL, and checks PostgreSQL columns and row-level security. It prints no credentials or application row data and uploads no files.
+## Deployment
 
-## Verification through phase 9
+The Choreo configuration is included. A hosted deployment is pending.
 
-Reviewed on November 28, 2026 against the supplied **Mate → WSO2-First Stack** implementation plan.
+- **API.** Create a Ballerina Service from `backend/`. The [component descriptor](backend/.choreo/component.yaml) defines the API on port 8080. Set the backend configuration and secrets in Choreo, and add the hosted frontend origin to `browserOrigins`. Configure Asgardeo for the gateway's protected routes and forward the original bearer token to Ballerina in the `Authorization` header.
+- **Frontend.** Create a React web app from the repository root using Node.js 22, `npm run build`, and the `dist` output directory. Use Mate's Asgardeo flow with Choreo's managed web authentication off. Register the hosted origin and redirects in Asgardeo.
+- **Runtime settings.** Mount a public `/config.js` based on [the frontend config file](public/config.js). Set `window.mateConfig.apiRootUrl` to the gateway endpoint whose `/health` route reaches Ballerina's `/api/health`. Set `asgardeoClientId` and `asgardeoBaseUrl` on the same object. The optional `signInRedirectUrl` and `signOutRedirectUrl` default to the web app origin when no build-time redirect is configured.
 
-| Phase | Result |
-| --- | --- |
-| 1 — Scaffolding | Backend package, dependency lock, configuration examples, frontend environment configuration, and secret exclusions are present. |
-| 2 — Schema | All eight tables were absent in the configured database. Applied the existing schema, then verified expected columns and row-level security on all eight tables through PostgreSQL. |
-| 3 — Backend/auth | Fixed compilation errors, PostgreSQL client initialization, JWT claim extraction, strict Bearer handling, and current-role synchronization. Issuer and JWKS match live Asgardeo discovery. |
-| 4 — DB helpers | Helpers compile against the installed PostgreSQL driver. Profile interests now persist on updates. Existing analytics placeholders are listed below. |
-| 5 — API endpoints | All 42 catalogued routes are present. Ownership/admin checks and unauthenticated HTTP boundaries pass. Material votes award karma once per voter; saved toggles are atomic; missing answers cannot fulfill questions. |
-| 6 — Gemini proxy | All five AI features call the backend. The configured model is accessible. HTTP errors and empty model responses surface as failures; no backend secrets appear in the built frontend. |
-| 7 — Storage | Verified the live public bucket and signed upload URL generation. Corrected modern key authentication, filename handling, unique paths, deletion API format, and upstream status checks. Frontend tests verify rejected uploads do not create material records. |
-| 8 — Asgardeo frontend | Added AuthProvider, hosted sign-in, profile setup including interests, session cleanup, profile-error handling, and logout. Removed client admin seeding and Gemini key injection. |
-| 9 — API client refactor | All seven service modules use the authenticated API client. Database fields map to UI types; scalar return contracts are preserved. Feed/Q&A poll with cleanup and refresh after actions. Study Buddy sends conversation history through the backend. |
-
-**Passing:** TypeScript check, production frontend build, 18 frontend API regression tests, 8 backend tests, backend executable build, and live provider/schema checks. The browser asset scan found no database password, Supabase secret key, or Gemini key.
-
-**Still requires a signed-in browser smoke test:** OAuth login/logout and redirects, first-time profile creation, complete file upload/download, authenticated CRUD, AI generation, and admin moderation. Browser automation was unavailable during this review, so these are not claimed as end-to-end verified.
-
-**Existing plan limitations:** Study streak/follower analytics use placeholders, achievement thresholds are heuristic, and answer bounty settlement is not implemented. These are not covered by the API refactor tests. The build also reports large chunks and a dependency JAR conflict warning; npm reports 25 dependency audit findings. Dependency/security upgrades need a separate review.
-
-Phase 10 removed the unused Firebase and browser Gemini SDKs and the legacy Firebase configuration. Choreo deployment is Phase 11.
-
-## Deploy to Choreo
-
-1. Push the deployment preparation commit to GitHub. In Choreo, create a Ballerina **Service** from `main` with `backend/` as its component directory. The source descriptor exposes the REST service at `/api` on port `8080`. Use `/api/health` for a health probe that connects directly to the backend.
-2. Set the backend's runtime configurables from `backend/Config.toml.example` using Choreo's configuration UI. Store the database password, Supabase secret key, and Gemini key as secrets. Set `browserOrigins` to the exact hosted frontend origins. If you don't have the web app URL yet, update this setting after Choreo assigns it.
-3. Configure Asgardeo as the API's external identity provider. Enable OAuth2 on protected operations and ensure the original Asgardeo bearer token reaches Ballerina in `Authorization`. Ballerina validates the token against the Asgardeo issuer and audience. In Development, verify that the gateway maps the endpoint's `/health` and `/users/me` paths to the service and handles CORS preflight for the web app origin and `Authorization` header.
-4. Create a **Web Application** from the repo root on `main`. Use the React preset, Node.js 22, build command `npm run build`, and output directory `dist`. Turn off Choreo's managed web authentication so Mate's Asgardeo flow handles sign-in.
-5. Mount `config.js` in the hosted web root so it is served at `/config.js`. Use the public settings below. `apiRootUrl` should be the endpoint URL whose `/health` path reaches Ballerina's `/api/health`. Use the public Asgardeo SPA client ID and org URL.
-
-   ```js
-   window.mateConfig = {
-       apiRootUrl: 'https://your-gateway.example/mate/v1',
-       asgardeoClientId: 'your-spa-client-id',
-       asgardeoBaseUrl: 'https://api.asgardeo.io/t/your-org',
-   };
-   ```
-
-6. Add the web app origin to Asgardeo's allowed origins and sign-in/sign-out redirects. The defaults use the current web origin. If you register a different redirect URL, set `signInRedirectUrl` or `signOutRedirectUrl` in the mounted file. Update the backend origin list and redeploy as needed.
-7. Check the deployed config file, API health, unauthenticated rejection on `/users/me`, and the signed-in browser flow in Development before promotion.
-
-See the [Choreo SPA deployment guide](https://wso2.com/engineering-platform/developer-platform/docs/develop-components/develop-web-applications/build-and-deploy-a-single-page-web-application/) and the [external Asgardeo IdP guide](https://com-migration.wso2.com/choreo/docs/platform-engineer/api-management/consumer-idps/configure-asgardeo-as-an-external-idp/).
+Before promoting a deployment, check API health, sign in through the hosted frontend, and try an upload and an AI request.
