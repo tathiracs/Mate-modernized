@@ -37,8 +37,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     activeSession.current = sessionKey;
     const tokenProvider = useRef(getAccessToken);
     tokenProvider.current = getAccessToken;
+    const profileRequest = useRef<AbortController | null>(null);
 
     const clearSession = useCallback(() => {
+        profileRequest.current?.abort();
         setUser(null);
         setMaterials([]);
         setAiCache({});
@@ -57,14 +59,18 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const refreshUser = useCallback(async () => {
         const session = activeSession.current;
         if (!session) return;
+        profileRequest.current?.abort();
+        const request = new AbortController();
+        profileRequest.current = request;
+        const isCurrent = () => !request.signal.aborted && activeSession.current === session;
         setError(null);
         try {
-            const profile = await getEnhancedUserProfile();
-            if (activeSession.current !== session) return;
+            const profile = await getEnhancedUserProfile(request.signal);
+            if (!isCurrent()) return;
             setUser(profile);
             setNeedsProfileSetup(false);
         } catch (err) {
-            if (activeSession.current !== session) return;
+            if (!isCurrent()) return;
             if (err instanceof ApiError && err.status === 404) {
                 setUser(null);
                 setNeedsProfileSetup(true);
@@ -72,7 +78,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 setError(err instanceof Error ? err.message : 'Failed to load your profile.');
             }
         } finally {
-            if (activeSession.current === session) setLoading(false);
+            if (profileRequest.current === request) profileRequest.current = null;
+            if (isCurrent()) setLoading(false);
         }
     }, []);
 
@@ -82,6 +89,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!sessionKey) { setLoading(false); return; }
         setLoading(true);
         void refreshUser();
+        return () => profileRequest.current?.abort();
     }, [sessionKey, state.isLoading, clearSession, refreshUser]);
 
     const refreshMaterials = useCallback(async () => {

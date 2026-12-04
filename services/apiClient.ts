@@ -22,17 +22,19 @@ export class ApiError extends Error {
     }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+    signal?.throwIfAborted();
     if (!getAccessToken) throw new ApiError(401, 'Please sign in to continue.');
     const version = sessionVersion;
     // Ask the SDK for a token for every request so refreshed tokens are used.
     const token = await getAccessToken();
+    signal?.throwIfAborted();
     if (!token || version !== sessionVersion) throw new ApiError(401, 'Please sign in to continue.');
 
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     const response = await fetch(requestUrl(path), {
-        method, headers, body: body === undefined ? undefined : JSON.stringify(body)
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal
     });
     if (!response.ok) {
         const error = await response.json().catch(() => null);
@@ -43,7 +45,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
-    get: <T>(path: string) => request<T>('GET', path),
+    get: <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal),
     post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),
     put: <T = void>(path: string, body?: unknown) => request<T>('PUT', path, body),
     delete: <T = void>(path: string) => request<T>('DELETE', path)

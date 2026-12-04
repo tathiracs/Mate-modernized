@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { AuthProvider } from '@asgardeo/auth-react';
+import { AuthProvider, Storage } from '@asgardeo/auth-react';
 import App from './App';
 import './index.css';
 
@@ -16,15 +16,18 @@ if (!clientID || !baseUrl || clientID.includes('<') || baseUrl.includes('<')) {
   root.render(<div role="alert" className="p-10 text-center">Sign-in is unavailable because Asgardeo is not configured.</div>);
 } else {
   root.render(
-    <React.StrictMode>
-      <AuthProvider config={{
-        clientID, baseUrl,
-        signInRedirectURL: config?.signInRedirectUrl || import.meta.env.VITE_ASGARDEO_SIGN_IN_REDIRECT_URL || window.location.origin,
-        signOutRedirectURL: config?.signOutRedirectUrl || import.meta.env.VITE_ASGARDEO_SIGN_OUT_REDIRECT_URL || window.location.origin,
-        scope: ['openid', 'profile', 'email']
-      }}>
+    <AuthProvider config={{
+      clientID, baseUrl,
+      signInRedirectURL: config?.signInRedirectUrl || import.meta.env.VITE_ASGARDEO_SIGN_IN_REDIRECT_URL || window.location.origin,
+      signOutRedirectURL: config?.signOutRedirectUrl || import.meta.env.VITE_ASGARDEO_SIGN_OUT_REDIRECT_URL || window.location.origin,
+      scope: ['openid', 'profile', 'email'],
+      // Restore the SDK session in this tab after a reload.
+      storage: Storage.SessionStorage,
+      disableAutoSignIn: false
+    }}>
+      <React.StrictMode>
         <App />
-      </AuthProvider>
-    </React.StrictMode>
+      </React.StrictMode>
+    </AuthProvider>
   );
 }

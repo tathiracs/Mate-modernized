@@ -109,7 +109,7 @@ export const ProfileView = ({
         const loadEnhancedProfile = async () => {
             // Import dynamically to avoid circular dependencies if any
             const { getEnhancedUserProfile } = await import('../../services/userService');
-            const enhanced = await getEnhancedUserProfile(currentUser.id);
+            const enhanced = await getEnhancedUserProfile();
             if (enhanced) {
                 if (enhanced.stats) setStats(enhanced.stats);
                 if (enhanced.recentActivity) setRecentActivity(enhanced.recentActivity);

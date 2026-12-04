@@ -101,6 +101,25 @@ test('logout while a token is being retrieved prevents the pending request', asy
     assert.equal(calls.length, 0);
 });
 
+test('a restarted auth setup cancels the stale profile load and lets the new load finish', async () => {
+    const calls = mockFetch(() => reply({ id: 'student', name: 'Student' }));
+    let resolveOldToken;
+    initApiClient(() => new Promise(resolve => { resolveOldToken = resolve; }));
+    const oldLoad = new AbortController();
+    const pending = users.getEnhancedUserProfile(oldLoad.signal);
+
+    initApiClient(null);
+    oldLoad.abort();
+    initApiClient(async () => 'restored-token');
+    const restored = await users.getEnhancedUserProfile();
+    resolveOldToken('old-token');
+
+    await assert.rejects(pending, { name: 'AbortError' });
+    assert.equal(restored.id, 'student');
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].headers.Authorization, 'Bearer restored-token');
+});
+
 test('empty DELETE success is supported', async () => {
     const calls = mockFetch(() => reply(null, 204));
     assert.equal(await api.delete('/api/materials/mat'), undefined);

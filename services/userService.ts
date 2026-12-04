@@ -16,7 +16,8 @@ export const getUserProfile = async (id: string): Promise<User | null> => {
 export const createUserProfile = async (data: ProfileInput): Promise<User> =>
     mapUser(await api.post('/api/users', data));
 export const updateUserProfile = (id: string, data: Partial<ProfileInput>) => api.put(`/api/users/${pathId(id)}`, data);
-export const getEnhancedUserProfile = async (_id?: string): Promise<User> => mapUser(await api.get('/api/users/me'));
+export const getEnhancedUserProfile = async (signal?: AbortSignal): Promise<User> =>
+    mapUser(await api.get('/api/users/me', signal));
 export const getTopUsers = async (limitCount = 20, university?: string): Promise<User[]> => {
     const query = new URLSearchParams({ limit: String(limitCount) });
     if (university) query.set('university', university);
