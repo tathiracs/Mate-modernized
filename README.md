@@ -1,6 +1,8 @@
 # Mate
 
-Mate is a study platform for sharing course materials, asking classmates for help, and turning notes into study aids. This repository continues the original collaborative Mate project with a Ballerina backend and Asgardeo sign-in. The Git history includes the original contributors' work.
+Mate is a student platform for sharing course materials, asking questions, and turning notes into study aids. I co-developed the original version, which used Firebase for authentication, the database, and file storage.
+
+For this modernization, I replaced Firebase Authentication with WSO2 Identity Platform (Asgardeo), Cloud Firestore with PostgreSQL, and Firebase Storage with Supabase Storage. I also built a Ballerina REST API that validates access tokens before serving protected routes. I tested first-time profile setup, sign-out, and signing back in with the same account using the live identity service.
 
 ## What you can do
 
