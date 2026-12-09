@@ -34,3 +34,5 @@ gemini_api.txt
 *.njsproj
 *.sln
 *.sw?
+
+/Mate_SS
